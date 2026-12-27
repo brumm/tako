@@ -99,7 +99,20 @@ describe('PreviewHeader', () => {
     await screen.findByText('Test README content')
     await userEvent.click(screen.getByRole('button', { name: 'Outline' }))
     expect(await screen.findByRole('button', { name: 'Tako h1' })).toBeVisible()
-    expect(screen.queryByLabelText('Toggle blame')).not.toBeInTheDocument()
+  })
+
+  it('switches rendered files to source for blame', async () => {
+    renderPreview('README.md')
+    await screen.findByText('Test README content')
+    const toggle = screen.getByLabelText('Toggle blame')
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(toggle)
+    expect(useTakoStore.getState().previewMode).toBe('source')
+    expect(
+      await screen.findByRole('link', { name: 'first commit' }),
+    ).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows blame next to the lines it belongs to', async () => {

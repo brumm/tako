@@ -1,89 +1,93 @@
 import { useQuery } from '@tanstack/react-query'
-import binaryExtensions from 'binary-extensions'
 import { useTako } from '../components/Tako'
-import { PreviewFile, RepositoryInfo } from '../types'
+import { getExtension, getFileKind } from '../lib/file-kind'
+import {
+  canRenderMarkdown,
+  frontmatterToCodeBlock,
+  rewriteMarkdownHtml,
+  toCodeBlock,
+} from '../lib/markdown'
+import { blobUrl } from '../lib/repo-urls'
+import type { PreviewFile, PreviewMode } from '../types'
 import { useRawFile } from './useRawFile'
 
 export type Preview =
   | { kind: 'loading' }
   | { kind: 'unknown' }
+  | { kind: 'too-large'; size: number }
   | { kind: 'empty' }
   | { kind: 'image'; src: string }
   | { kind: 'markdown'; html: string }
   | { kind: 'code'; text: string; html?: string }
 
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif']
+const MAX_TEXT_SIZE = 5 * 1024 * 1024
 
-export const usePreview = (file: PreviewFile): Preview => {
+export const usePreview = (
+  file: PreviewFile,
+  mode: PreviewMode = 'rendered',
+): Preview => {
   const tako = useTako()
-  const extension = getExtension(file.path)
-  const isBinary = binaryExtensions.includes(extension.toLowerCase())
-  const isMarkdown = extension === 'md'
+  const { repository, path } = file
+  const fileKind = getFileKind(path)
+  const isImage =
+    fileKind === 'image' || (fileKind === 'svg' && mode === 'rendered')
+  const isMarkdown = fileKind === 'markdown' && mode === 'rendered'
 
-  const rawFileQuery = useRawFile({ file }, { enabled: !isBinary })
+  const rawFileQuery = useRawFile(
+    { file },
+    { enabled: !isImage && (file.size ?? 0) <= MAX_TEXT_SIZE },
+  )
   const text = rawFileQuery.data
-  const hasText = text !== undefined && text.trim() !== ''
+  const size = file.size ?? text?.length ?? 0
+  const isEmpty = text?.trim() === ''
+  const canHighlight = !!text && !isEmpty && canRenderMarkdown(text)
 
   const highlightQuery = useQuery({
-    queryKey: ['highlightedFile', tako.repository, file.path, text],
+    queryKey: [
+      'highlightedFile',
+      repository,
+      path,
+      isMarkdown,
+      canHighlight ? text : null,
+    ],
     queryFn: async () => {
+      const context = `${repository.owner}/${repository.repo}`
       if (isMarkdown) {
-        const response = await tako.client.markdown.render({ text: text! })
-        return rewriteRelativeSrcs(response.data, tako.repository, file.path)
+        const response = await tako.client.markdown.render({
+          text: frontmatterToCodeBlock(text!),
+          mode: 'gfm',
+          context,
+        })
+        return rewriteMarkdownHtml(response.data, repository, path)
       }
       const response = await tako.client.markdown.render({
-        text: `\`\`\`${extension}\n${text}\n \`\`\``,
-        context: `${tako.repository.owner}/${tako.repository.repo}`,
+        text: toCodeBlock(text!, getExtension(path)),
+        context,
       })
       return response.data
     },
-    enabled: hasText,
+    enabled: canHighlight && !isImage,
   })
 
-  if (isBinary) {
-    return IMAGE_EXTENSIONS.includes(extension.toLowerCase())
-      ? {
-          kind: 'image',
-          src: `/${tako.repository.owner}/${tako.repository.repo}/blob/${tako.repository.ref}/${file.path}?raw=true`,
-        }
-      : { kind: 'unknown' }
+  if (isImage) {
+    return { kind: 'image', src: `${blobUrl(repository, path)}?raw=true` }
+  }
+  if (fileKind === 'binary' || text === null || rawFileQuery.isError) {
+    return { kind: 'unknown' }
+  }
+  if (size > MAX_TEXT_SIZE) {
+    return { kind: 'too-large', size }
   }
   if (text === undefined) {
     return { kind: 'loading' }
   }
-  if (!hasText) {
+  if (isEmpty) {
     return { kind: 'empty' }
   }
-  if (isMarkdown) {
+  if (isMarkdown && canHighlight && !highlightQuery.isError) {
     return highlightQuery.data
       ? { kind: 'markdown', html: highlightQuery.data }
       : { kind: 'loading' }
   }
   return { kind: 'code', text, html: highlightQuery.data }
-}
-
-// extensionless files (Makefile, Dockerfile) highlight by their name
-const getExtension = (path: string) => {
-  const fileName = path.split('/').pop()!
-  const dotIndex = fileName.lastIndexOf('.')
-  return dotIndex === -1 ? fileName : fileName.slice(dotIndex + 1)
-}
-
-const rawUrl = ({ owner, repo, ref }: RepositoryInfo, path: string) =>
-  `https://github.com/${owner}/${repo}/raw/${ref}/${path}`
-
-const rewriteRelativeSrcs = (
-  html: string,
-  repository: RepositoryInfo,
-  path: string,
-) => {
-  const document = new DOMParser().parseFromString(html, 'text/html')
-  const base = rawUrl(repository, path)
-  for (const element of document.querySelectorAll('[src]')) {
-    const src = element.getAttribute('src')!
-    if (!/^[a-z]+:/i.test(src)) {
-      element.setAttribute('src', new URL(src, base).href)
-    }
-  }
-  return document.body.innerHTML
 }

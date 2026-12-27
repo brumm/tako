@@ -1,29 +1,34 @@
 import { create } from 'zustand'
-import { HoverFile, PreviewFile } from './types'
+import { HoverFile, PreviewFile, PreviewMode } from './types'
 
 type Store = {
   previewedFile: PreviewFile | null
+  previewMode: PreviewMode
   hoveredFile: HoverFile | null
   expandedPaths: ReadonlySet<string> // virtual paths
   isFinderOpen: boolean
   isBlameVisible: boolean
   onHoverFile: (file: HoverFile) => void
   onPreviewFile: (file: PreviewFile | null) => void
+  setPreviewMode: (mode: PreviewMode) => void
   setExpanded: (virtualPath: string, isExpanded: boolean) => void
   revealPath: (virtualPath: string) => void
   collapseAll: () => void
   setFinderOpen: (isFinderOpen: boolean) => void
-  onToggleBlame: () => void
+  setBlameVisible: (isBlameVisible: boolean) => void
 }
 
 export const useTakoStore = create<Store>()((set) => ({
   previewedFile: null,
+  previewMode: 'rendered',
   hoveredFile: null,
   expandedPaths: new Set(),
   isFinderOpen: false,
   isBlameVisible: false,
   onHoverFile: (file) => set({ hoveredFile: file }),
-  onPreviewFile: (file) => set({ previewedFile: file }),
+  onPreviewFile: (file) =>
+    set({ previewedFile: file, previewMode: 'rendered' }),
+  setPreviewMode: (mode) => set({ previewMode: mode }),
   setExpanded: (virtualPath, isExpanded) =>
     set((state) => {
       const expandedPaths = new Set(state.expandedPaths)
@@ -43,8 +48,7 @@ export const useTakoStore = create<Store>()((set) => ({
     })),
   collapseAll: () => set({ expandedPaths: new Set() }),
   setFinderOpen: (isFinderOpen) => set({ isFinderOpen }),
-  onToggleBlame: () =>
-    set((state) => ({ isBlameVisible: !state.isBlameVisible })),
+  setBlameVisible: (isBlameVisible) => set({ isBlameVisible }),
 }))
 
 const getAncestorPaths = (path: string) => {
