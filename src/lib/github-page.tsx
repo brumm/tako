@@ -8,9 +8,15 @@ import { waitForElement } from '../waitForElement'
 const SELECTORS = {
   fileTree: '[data-hpc]:has([aria-labelledby=folders-and-files])',
   sidebar: '[class^=prc-PageLayout-Pane-]',
+  // the repository's name, or the path on pages of directories
+  title: '#repo-title-component',
+  breadcrumbs: '[id^=repos-header-breadcrumb]',
   contentWrapper:
     '[class^=prc-PageLayout-Content-] > :has([aria-labelledby=folders-and-files]):not(:has([class^=prc-PageLayout-Content-]))',
 }
+
+// Takes the place of GitHub's title while a file is previewed
+export const previewTitle = document.createElement('div')
 
 let mounted: {
   root: Root
@@ -43,7 +49,7 @@ export const mountTako = async (
 
   render(container, children, () => {
     const unsubscribe = useTakoStore.subscribe((state) =>
-      setWideLayout(state.previewedFile !== null),
+      setPreviewLayout(state.previewedFile !== null),
     )
     const stopKeeping = keepAttached(fileTree, container)
     const cleanup = onMount()
@@ -69,17 +75,21 @@ const keepAttached = (fileTree: Element, container: HTMLElement) => {
   const { pathname } = location
 
   const observer = new MutationObserver(() => {
-    if (
-      (fileTree.isConnected && container.isConnected) ||
-      location.pathname !== pathname
-    ) {
+    if (location.pathname !== pathname) {
+      return
+    }
+    if (fileTree.isConnected && container.isConnected) {
+      // GitHub swaps its title when the window is resized
+      if (useTakoStore.getState().previewedFile !== null) {
+        setPreviewTitle(true)
+      }
       return
     }
     const newFileTree = document.querySelector(SELECTORS.fileTree)
     if (newFileTree) {
       fileTree = newFileTree
       replaceFileTree(fileTree, container)
-      setWideLayout(useTakoStore.getState().previewedFile !== null)
+      setPreviewLayout(useTakoStore.getState().previewedFile !== null)
     }
   })
   observer.observe(document.documentElement, { childList: true, subtree: true })
@@ -108,7 +118,7 @@ export const unmountTako = () => {
   }
 
   document.querySelector(SELECTORS.fileTree)?.classList.remove('d-none')
-  setWideLayout(false)
+  setPreviewLayout(false)
   useTakoStore.setState(useTakoStore.getInitialState())
 }
 
@@ -130,6 +140,24 @@ const render = (
     container,
     pathname: location.pathname,
     unsubscribe: subscribe(),
+  }
+}
+
+const setPreviewLayout = (isPreviewing: boolean) => {
+  setPreviewTitle(isPreviewing)
+  setWideLayout(isPreviewing)
+}
+
+const setPreviewTitle = (isPreviewing: boolean) => {
+  const title =
+    document.querySelector(SELECTORS.title) ??
+    document.querySelector(SELECTORS.breadcrumbs)?.parentElement
+
+  title?.classList.toggle('d-none', isPreviewing)
+  if (!isPreviewing) {
+    previewTitle.remove()
+  } else if (title && title.nextElementSibling !== previewTitle) {
+    title.after(previewTitle)
   }
 }
 

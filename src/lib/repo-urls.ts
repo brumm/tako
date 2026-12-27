@@ -12,6 +12,10 @@ export const blobUrl = fileUrl('blob')
 export const blameUrl = fileUrl('blame')
 export const historyUrl = fileUrl('commits')
 
+export const treeUrl = ({ owner, repo, ref }: RepositoryInfo, path?: string) =>
+  `/${owner}/${repo}/tree/${encodePath(ref)}` +
+  (path ? `/${encodePath(path)}` : '')
+
 export const rawUrl = (repository: RepositoryInfo, path: string) =>
   `https://github.com${fileUrl('raw')(repository, path)}`
 

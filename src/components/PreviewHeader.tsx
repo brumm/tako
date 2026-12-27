@@ -4,13 +4,11 @@ import { usePreview } from '../hooks/usePreview'
 import { useRawFile } from '../hooks/useRawFile'
 import { hasText } from '../lib/file-kind'
 import { blameUrl, editUrl, historyUrl, rawUrl } from '../lib/repo-urls'
-import { truncateStyle } from '../lib/truncate-style'
 import { useTakoStore } from '../store'
 import type { PreviewFile } from '../types'
 import {
   CheckIcon,
   CodeIcon,
-  CopyIcon,
   FileIcon,
   GitCommitIcon,
   HistoryIcon,
@@ -20,6 +18,7 @@ import {
 } from './icons'
 import { OutlineButton } from './OutlineButton'
 import { PreviewModeToggle } from './PreviewModeToggle'
+import { PreviewTitle } from './PreviewTitle'
 
 export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
@@ -38,16 +37,8 @@ export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
 
   return (
     <div className="d-flex flex-items-center gap-2 px-3 py-2 border-bottom flex-shrink-0">
-      <div className="d-flex flex-items-center flex-auto min-width-0">
-        <div
-          className="min-width-0 text-mono f6"
-          style={truncateStyle}
-          title={file.path}
-        >
-          {file.path}
-        </div>
-        <CopyButton label="Copy path" text={file.path} icon={<CopyIcon />} />
-      </div>
+      <PreviewTitle file={file} />
+      <span className="flex-auto" />
       <PreviewModeToggle file={file} />
       <div className="d-flex flex-items-center flex-shrink-0">
         {!isDiff && ['code', 'markdown'].includes(preview.kind) && (

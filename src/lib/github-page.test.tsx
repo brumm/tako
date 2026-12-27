@@ -5,10 +5,12 @@ import {
   isTakoMounted,
   mountTako,
   mountTokenPrompt,
+  previewTitle,
   unmountTako,
 } from './github-page'
 
 const githubRepoTreeMarkup = `
+  <div><div id="repo-title-component">tako</div></div>
   <div class="prc-PageLayout-PageLayoutContent-abc">
     <div class="prc-PageLayout-Content-abc" data-width="large">
       <div class="repo-content">
@@ -24,6 +26,7 @@ const githubRepoTreeMarkup = `
 const getFileTree = () => document.querySelector('[data-hpc]')!
 const getSidebar = () =>
   document.querySelector('[class^=prc-PageLayout-Pane-]')!
+const getTitle = () => document.querySelector('#repo-title-component')!
 const getLayout = () =>
   document.querySelector<HTMLElement>('[class^=prc-PageLayout-Content-]')!
 
@@ -93,6 +96,38 @@ describe('github page', () => {
     act(() => useTakoStore.getState().onPreviewFile(null))
     expect(getSidebar()).not.toHaveClass('d-none')
     expect(getLayout().dataset.width).toBe('large')
+  })
+
+  it("takes over github's title while a file is previewed", async () => {
+    await act(() => mountTako(<div className="tako" />))
+
+    act(() => previewFile())
+    expect(getTitle()).toHaveClass('d-none')
+    expect(getTitle().nextElementSibling).toBe(previewTitle)
+
+    const title = getTitle()
+    title.replaceWith(title.cloneNode(true))
+    getTitle().classList.remove('d-none')
+    getTitle().parentElement!.append(document.createElement('i'))
+    await waitFor(() => expect(getTitle()).toHaveClass('d-none'))
+
+    act(() => useTakoStore.getState().onPreviewFile(null))
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(getTitle()).not.toHaveClass('d-none')
+    expect(previewTitle.isConnected).toBe(false)
+  })
+
+  it('takes over the breadcrumbs of a directory', async () => {
+    document.body.innerHTML = githubRepoTreeMarkup.replace(
+      '<div id="repo-title-component">tako</div>',
+      '<div id="path"><nav id="repos-header-breadcrumb--wide"></nav></div>',
+    )
+    await act(() => mountTako(<div className="tako" />))
+    act(() => previewFile())
+
+    const breadcrumbs = document.querySelector('#path')!
+    expect(breadcrumbs).toHaveClass('d-none')
+    expect(breadcrumbs.nextElementSibling).toBe(previewTitle)
   })
 
   it("restores github's original layout width", async () => {
