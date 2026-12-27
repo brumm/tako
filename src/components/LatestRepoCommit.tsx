@@ -1,4 +1,5 @@
 import { useMostRecentRepoCommitQuery } from '../hooks/useMostRecentRepoCommitQuery'
+import { Finder } from './Finder'
 import { HistoryIcon } from './icons'
 import { useTako } from './Tako'
 
@@ -52,6 +53,7 @@ export const LatestRepoCommit = () => {
           </a>
         </span>
       </div>
+      <Finder sha={mostRecentRepoCommit.sha} />
       <a
         href={commitsUrl}
         className="d-none d-lg-flex flex-items-center gap-1 flex-shrink-0 Link--primary text-bold no-wrap"

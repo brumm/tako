@@ -140,6 +140,11 @@ export const githubHandlers = [
     },
   ),
 
+  // GET github.com/{owner}/{repo}/tree-list/{sha}
+  http.get('https://github.com/:owner/:repo/tree-list/:sha', () =>
+    HttpResponse.json({ paths: ['README.md', 'src/index.ts'] }),
+  ),
+
   // POST /markdown
   http.post('https://api.github.com/markdown', () => {
     return HttpResponse.text('<h1>Tako</h1>\n<p>Test README content</p>')
