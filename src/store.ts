@@ -6,12 +6,14 @@ type Store = {
   hoveredFile: HoverFile | null
   expandedPaths: ReadonlySet<string> // virtual paths
   isFinderOpen: boolean
+  isBlameVisible: boolean
   onHoverFile: (file: HoverFile) => void
   onPreviewFile: (file: PreviewFile | null) => void
   setExpanded: (virtualPath: string, isExpanded: boolean) => void
   revealPath: (virtualPath: string) => void
   collapseAll: () => void
   setFinderOpen: (isFinderOpen: boolean) => void
+  onToggleBlame: () => void
 }
 
 export const useTakoStore = create<Store>()((set) => ({
@@ -19,6 +21,7 @@ export const useTakoStore = create<Store>()((set) => ({
   hoveredFile: null,
   expandedPaths: new Set(),
   isFinderOpen: false,
+  isBlameVisible: false,
   onHoverFile: (file) => set({ hoveredFile: file }),
   onPreviewFile: (file) => set({ previewedFile: file }),
   setExpanded: (virtualPath, isExpanded) =>
@@ -40,6 +43,8 @@ export const useTakoStore = create<Store>()((set) => ({
     })),
   collapseAll: () => set({ expandedPaths: new Set() }),
   setFinderOpen: (isFinderOpen) => set({ isFinderOpen }),
+  onToggleBlame: () =>
+    set((state) => ({ isBlameVisible: !state.isBlameVisible })),
 }))
 
 const getAncestorPaths = (path: string) => {
