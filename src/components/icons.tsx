@@ -184,6 +184,19 @@ export const XCircleIcon = () => (
   </svg>
 )
 
+export const XIcon = () => (
+  <svg
+    aria-hidden="true"
+    className="octicon octicon-x"
+    viewBox="0 0 16 16"
+    width="16"
+    height="16"
+    fill="currentColor"
+  >
+    <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path>
+  </svg>
+)
+
 export const HistoryIcon = () => (
   <svg
     aria-hidden="true"
@@ -268,19 +281,6 @@ export const ListUnorderedIcon = () => (
   </svg>
 )
 
-export const GitCommitIcon = () => (
-  <svg
-    aria-hidden="true"
-    className="octicon octicon-git-commit"
-    viewBox="0 0 16 16"
-    width="16"
-    height="16"
-    fill="currentColor"
-  >
-    <path d="M11.93 8.5a4.002 4.002 0 0 1-7.86 0H.75a.75.75 0 0 1 0-1.5h3.32a4.002 4.002 0 0 1 7.86 0h3.32a.75.75 0 0 1 0 1.5Zm-1.43-.75a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z" />
-  </svg>
-)
-
 export const LinkExternalIcon = () => (
   <svg
     aria-hidden="true"
@@ -291,19 +291,6 @@ export const LinkExternalIcon = () => (
     fill="currentColor"
   >
     <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z" />
-  </svg>
-)
-
-export const CodeIcon = () => (
-  <svg
-    aria-hidden="true"
-    className="octicon octicon-code"
-    viewBox="0 0 16 16"
-    width="16"
-    height="16"
-    fill="currentColor"
-  >
-    <path d="m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z" />
   </svg>
 )
 

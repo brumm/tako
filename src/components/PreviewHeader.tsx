@@ -1,139 +1,92 @@
-import { JSX, ReactNode, useState } from 'react'
+import { ReactNode } from 'react'
 import { usePreviewMode } from '../hooks/useComparison'
 import { usePreview } from '../hooks/usePreview'
 import { useRawFile } from '../hooks/useRawFile'
-import { hasText } from '../lib/file-kind'
 import { blameUrl, editUrl, historyUrl, rawUrl } from '../lib/repo-urls'
 import { useTakoStore } from '../store'
 import type { PreviewFile } from '../types'
-import {
-  CheckIcon,
-  CodeIcon,
-  FileIcon,
-  GitCommitIcon,
-  HistoryIcon,
-  LinkExternalIcon,
-  PencilIcon,
-  XCircleIcon,
-} from './icons'
+import { ButtonGroup, groupItemProps } from './ButtonGroup'
+import { CopyButton } from './CopyButton'
+import { HistoryIcon, LinkExternalIcon, PencilIcon, XIcon } from './icons'
 import { OutlineButton } from './OutlineButton'
 import { PreviewModeToggle } from './PreviewModeToggle'
 import { PreviewTitle } from './PreviewTitle'
+import { Tooltip } from './Tooltip'
+
+// Lines up with the first row of the tree
+const ROW_HEIGHT = 37
 
 export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
-  const isBlameVisible = useTakoStore((state) => state.isBlameVisible)
-  const setBlameVisible = useTakoStore((state) => state.setBlameVisible)
   const previewMode = usePreviewMode(file)
   const isDiff = previewMode === 'diff'
-  const setPreviewMode = useTakoStore((state) => state.setPreviewMode)
   const preview = usePreview(file, previewMode)
   const { data: text } = useRawFile({ file }, { enabled: false })
   const editHref = editUrl(file.repository, file.path)
-  const canBlame =
-    hasText(file.path) && ['code', 'markdown', 'image'].includes(preview.kind)
-  // blame belongs to lines, which rendered files don't have
-  const isBlameShown = isBlameVisible && preview.kind === 'code' && !isDiff
 
   return (
-    <div className="d-flex flex-items-center gap-2 px-3 py-2 border-bottom flex-shrink-0">
+    <div
+      className="d-flex flex-items-center gap-2 px-3 border-bottom flex-shrink-0"
+      style={{ minHeight: ROW_HEIGHT }}
+    >
       <PreviewTitle file={file} />
+      <PreviewModeToggle file={file} previewKind={preview.kind} />
       <span className="flex-auto" />
-      <PreviewModeToggle file={file} />
-      <div className="d-flex flex-items-center flex-shrink-0">
-        {!isDiff && ['code', 'markdown'].includes(preview.kind) && (
-          <OutlineButton path={file.path} />
-        )}
-        {canBlame && (
-          <button
-            type="button"
-            className="btn-octicon"
-            style={
-              isBlameShown ? { color: 'var(--fgColor-accent)' } : undefined
-            }
-            aria-label="Toggle blame"
-            title="Toggle blame"
-            aria-pressed={isBlameShown}
-            onClick={() => {
-              setBlameVisible(!isBlameShown)
-              if (!isBlameShown) {
-                setPreviewMode('source')
-              }
-            }}
-          >
-            <GitCommitIcon />
-          </button>
-        )}
-        {text && (
-          <CopyButton label="Copy contents" text={text} icon={<FileIcon />} />
-        )}
-        <LinkButton
-          label="View raw"
-          href={rawUrl(file.repository, file.path)}
-          icon={<CodeIcon />}
-        />
-        {editHref && (
-          <LinkButton label="Edit" href={editHref} icon={<PencilIcon />} />
-        )}
-        <LinkButton
+      <ButtonGroup>
+        <IconLink
           label="History"
           href={historyUrl(file.repository, file.path)}
           icon={<HistoryIcon />}
         />
-        <LinkButton
+        <IconLink
           label="Open blame page"
           href={blameUrl(file.repository, file.path)}
           icon={<LinkExternalIcon />}
         />
+      </ButtonGroup>
+      <ButtonGroup>
+        <a href={rawUrl(file.repository, file.path)} {...groupItemProps}>
+          <span className="color-fg-default">Raw</span>
+        </a>
+        {text && (
+          <CopyButton label="Copy contents" text={text} {...groupItemProps} />
+        )}
+      </ButtonGroup>
+      {editHref && (
+        <ButtonGroup>
+          <IconLink label="Edit" href={editHref} icon={<PencilIcon />} />
+        </ButtonGroup>
+      )}
+      {!isDiff && ['code', 'markdown'].includes(preview.kind) && (
+        <OutlineButton path={file.path} />
+      )}
+      <span className="border-left" style={{ height: 20 }} />
+      <Tooltip label="Close preview">
         <button
           type="button"
-          className="btn-octicon"
+          className="btn-octicon ml-0"
           aria-label="Close preview"
-          title="Close preview"
           onClick={() => onPreviewFile(null)}
         >
-          <XCircleIcon />
+          <XIcon />
         </button>
-      </div>
+      </Tooltip>
     </div>
   )
 }
 
-const LinkButton = ({
+const IconLink = ({
   label,
-  icon,
-  ...props
-}: { label: string; icon: ReactNode } & JSX.IntrinsicElements['a']) => (
-  <a className="btn-octicon" aria-label={label} title={label} {...props}>
-    {icon}
-  </a>
-)
-
-const CopyButton = ({
-  label,
-  text,
+  href,
   icon,
 }: {
   label: string
-  text: string
+  href: string
   icon: ReactNode
-}) => {
-  const [isCopied, setIsCopied] = useState(false)
-  const currentLabel = isCopied ? 'Copied!' : label
-
-  return (
-    <button
-      type="button"
-      className="btn-octicon"
-      aria-label={currentLabel}
-      title={currentLabel}
-      onClick={async () => {
-        await navigator.clipboard.writeText(text)
-        setIsCopied(true)
-        setTimeout(() => setIsCopied(false), 1_500)
-      }}
-    >
-      {isCopied ? <CheckIcon /> : icon}
-    </button>
-  )
-}
+}) => (
+  <Tooltip label={label}>
+    <a aria-label={label} href={href} {...groupItemProps}>
+      {icon}
+    </a>
+  </Tooltip>
+)

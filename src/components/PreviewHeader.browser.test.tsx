@@ -16,8 +16,10 @@ const code = `\n\n${Array.from({ length: 200 }, (_, index) => `line ${index + 3}
 // the parts of github's stylesheet that scrolling depends on
 const styles = `
   .d-flex { display: flex }
+  .d-inline-flex { display: inline-flex }
   .flex-column { flex-direction: column }
   .flex-auto { flex: auto }
+  .flex-shrink-0 { flex-shrink: 0 }
   .min-width-0 { min-width: 0 }
   .overflow-auto { overflow: auto }
 `
@@ -72,9 +74,33 @@ describe('PreviewHeader', () => {
     )
   })
 
+  it('shows tooltips', async () => {
+    renderPreview('src/long.txt')
+    const getTooltip = () => document.querySelector('[data-tooltip]')
+    const copy = await screen.findByLabelText('Copy contents')
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+
+    await userEvent.hover(copy)
+    expect(getTooltip()).toHaveTextContent('Copy contents')
+    expect(getTooltip()).toBeVisible()
+    await userEvent.click(copy)
+    await waitFor(() => expect(getTooltip()).toHaveTextContent('Copied!'))
+    expect(getTooltip()).toBeVisible()
+
+    // stays inside of the window
+    await userEvent.hover(screen.getByLabelText('Close preview'))
+    expect(getTooltip()).toHaveTextContent('Close preview')
+    expect(getTooltip()!.getBoundingClientRect().right).toBeLessThanOrEqual(
+      innerWidth,
+    )
+
+    await userEvent.unhover(screen.getByLabelText('Close preview'))
+    expect(getTooltip()).toBeNull()
+  })
+
   it('hides edit for commits', async () => {
     renderPreview('src/long.txt', 'a'.repeat(40))
-    expect(await screen.findByLabelText('View raw')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Raw' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Edit')).not.toBeInTheDocument()
   })
 
@@ -108,7 +134,7 @@ describe('PreviewHeader', () => {
   it('switches rendered files to source for blame', async () => {
     renderPreview('README.md')
     await screen.findByText('Test README content')
-    const toggle = screen.getByLabelText('Toggle blame')
+    const toggle = screen.getByRole('button', { name: 'Blame' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(toggle)
@@ -117,11 +143,17 @@ describe('PreviewHeader', () => {
       await screen.findByRole('link', { name: 'first commit' }),
     ).toBeInTheDocument()
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Code' }))
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.queryByRole('link', { name: 'first commit' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows blame next to the lines it belongs to', async () => {
     renderPreview('src/long.txt')
-    await userEvent.click(await screen.findByLabelText('Toggle blame'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Blame' }))
 
     const second = await screen.findByRole('link', { name: 'second commit' })
     const row = second.parentElement!

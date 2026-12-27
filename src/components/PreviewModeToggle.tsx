@@ -1,42 +1,74 @@
-import clsx from 'clsx'
 import { canDiff, useFileChange, usePreviewMode } from '../hooks/useComparison'
-import { hasSourceMode } from '../lib/file-kind'
+import type { Preview } from '../hooks/usePreview'
+import { hasSourceMode, hasText } from '../lib/file-kind'
 import { useTakoStore } from '../store'
 import type { PreviewFile, PreviewMode } from '../types'
+import { SegmentedControl } from './SegmentedControl'
 
-export const PreviewModeToggle = ({ file }: { file: PreviewFile }) => {
+type Segment = PreviewMode | 'blame'
+
+const LABELS: Record<Segment, string> = {
+  diff: 'Diff',
+  rendered: 'Preview',
+  source: 'Code',
+  blame: 'Blame',
+}
+
+export const PreviewModeToggle = ({
+  file,
+  previewKind,
+}: {
+  file: PreviewFile
+  previewKind: Preview['kind']
+}) => {
   const previewMode = usePreviewMode(file)
   const setPreviewMode = useTakoStore((state) => state.setPreviewMode)
+  const isBlameVisible = useTakoStore((state) => state.isBlameVisible)
+  const setBlameVisible = useTakoStore((state) => state.setBlameVisible)
   const { change } = useFileChange(file)
 
-  const modes: Array<{ mode: PreviewMode; label: string }> = [
-    ...(canDiff(change) ? [{ mode: 'diff' as const, label: 'Diff' }] : []),
-    ...(hasSourceMode(file.path)
-      ? [
-          { mode: 'rendered' as const, label: 'Preview' },
-          { mode: 'source' as const, label: 'Code' },
-        ]
-      : [{ mode: 'source' as const, label: 'Code' }]),
-  ]
-  if (modes.length === 1) {
+  const canBlame =
+    hasText(file.path) &&
+    !['unknown', 'too-large', 'empty'].includes(previewKind)
+  const segments: Segment[] = []
+  if (canDiff(change)) {
+    segments.push('diff')
+  }
+  if (hasSourceMode(file.path)) {
+    segments.push('rendered')
+  }
+  segments.push('source')
+  if (canBlame) {
+    segments.push('blame')
+  }
+  if (segments.length === 1) {
     return null
   }
 
+  // Files without a rendered version, or where rendering failed, show code
+  const isCode =
+    previewMode === 'source' ||
+    (previewMode === 'rendered' &&
+      (!hasSourceMode(file.path) || previewKind === 'code'))
+  const value = !isCode
+    ? previewMode
+    : isBlameVisible && canBlame
+      ? 'blame'
+      : 'source'
+
   return (
-    <div className="BtnGroup flex-shrink-0 d-flex">
-      {modes.map(({ mode, label }) => (
-        <button
-          key={mode}
-          type="button"
-          className={clsx('btn btn-sm BtnGroup-item', {
-            selected: previewMode === mode,
-          })}
-          aria-pressed={previewMode === mode}
-          onClick={() => setPreviewMode(mode)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label="Preview mode"
+      segments={segments.map((value) => ({ value, label: LABELS[value] }))}
+      value={value}
+      onChange={(segment) => {
+        if (segment === 'source' || segment === 'blame') {
+          setBlameVisible(segment === 'blame')
+          setPreviewMode('source')
+        } else {
+          setPreviewMode(segment)
+        }
+      }}
+    />
   )
 }

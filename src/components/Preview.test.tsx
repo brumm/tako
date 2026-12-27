@@ -71,7 +71,7 @@ describe('markdown preview', () => {
     await waitFor(() =>
       expect(document.querySelector('.markdown-body')).toBeInTheDocument(),
     )
-    fireEvent.click(screen.getByText('Code'))
+    fireEvent.click(screen.getByRole('button', { name: 'Code' }))
     await waitFor(() =>
       expect(document.querySelector('[data-code-preview]')).toBeInTheDocument(),
     )
