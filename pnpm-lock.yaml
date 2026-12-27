@@ -26,9 +26,6 @@ importers:
       github-url-detection:
         specifier: ^10.2.1
         version: 10.2.1
-      highlight.js:
-        specifier: ^11.13.0
-        version: 11.13.0
       react:
         specifier: ^19.1.0
         version: 19.2.1
@@ -1457,10 +1454,6 @@ packages:
 
   headers-polyfill@4.0.3:
     resolution: {integrity: sha512-IScLbePpkvO846sIwOtOTDjutRMWdXdJmXdMvk6gCBHxFO8d+QKOQedyZSxFTTFYRSmlgSTDtXqqq4pcenBXLQ==}
-
-  highlight.js@11.13.0:
-    resolution: {integrity: sha512-eyn4tCkC3kKevzvqd8cCxa2q32BRvWj9unB3+4X+2O1JYYuet+bOcKi5eSmnj/T4efffovvinVoYZa0qO/PgQw==}
-    engines: {node: '>=20.0.0'}
 
   htmlparser2@10.0.0:
     resolution: {integrity: sha512-TwAZM+zE5Tq3lrEHvOlvwgj1XLWQCtaaibSN11Q+gGBAS7Y1uZSWwXXRe4iF6OXnaq1riyQAPFOBtYc77Mxq0g==}
@@ -3905,8 +3898,6 @@ snapshots:
       function-bind: 1.1.2
 
   headers-polyfill@4.0.3: {}
-
-  highlight.js@11.13.0: {}
 
   htmlparser2@10.0.0:
     dependencies:

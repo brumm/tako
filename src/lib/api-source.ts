@@ -1,13 +1,16 @@
 import type { Octokit } from '@octokit/rest'
+import invariant from 'tiny-invariant'
 import { fetchBlame } from './blame'
 import { fetchComparison } from './compare'
 import { getExtension } from './file-kind'
 import { fetchLatestCommit } from './latest-commit'
 import {
+  canRenderMarkdown,
   frontmatterToCodeBlock,
   rewriteMarkdownHtml,
   toCodeBlock,
 } from './markdown'
+import { renderPageMarkdown } from './page-source'
 import { fetchRawFile } from './raw-file'
 import { fetchRefs } from './refs'
 import { fetchRepoPaths } from './repo-paths'
@@ -26,13 +29,12 @@ export const createApiSource = (client: Octokit): Source => ({
   fetchBlame: (...args) => fetchBlame(client, ...args),
   fetchComparison: (...args) => fetchComparison(client, ...args),
   fetchRefs: (...args) => fetchRefs(client, ...args),
-  renderMarkdown: async (repository, path, text) => {
-    const { data } = await client.markdown.render({
-      text: frontmatterToCodeBlock(text),
-      mode: 'gfm',
-      context: `${repository.owner}/${repository.repo}`,
-    })
-    return rewriteMarkdownHtml(data, repository, path)
+  renderMarkdown: async (...args) => {
+    try {
+      return await renderPageMarkdown(...args)
+    } catch {
+      return await renderMarkdown(client, ...args)
+    }
   },
   highlightCode: async (repository, path, text) => {
     const { data } = await client.markdown.render({
@@ -42,3 +44,17 @@ export const createApiSource = (client: Octokit): Source => ({
     return data
   },
 })
+
+const renderMarkdown = async (
+  client: Octokit,
+  ...[repository, path, getText]: Parameters<Source['renderMarkdown']>
+) => {
+  const text = await getText()
+  invariant(text && canRenderMarkdown(text), `Can't render markdown: ${path}`)
+  const { data } = await client.markdown.render({
+    text: frontmatterToCodeBlock(text),
+    mode: 'gfm',
+    context: `${repository.owner}/${repository.repo}`,
+  })
+  return rewriteMarkdownHtml(data, repository, path)
+}

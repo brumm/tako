@@ -46,15 +46,16 @@ export type Source = {
     base: string,
   ) => Promise<Comparison>
   fetchRefs: (repository: RepositoryInfo) => Promise<Refs>
+  // getText is for sources that can't render a file by its path
   renderMarkdown: (
+    repository: RepositoryInfo,
+    path: string,
+    getText: () => Promise<string | null>,
+  ) => Promise<string>
+  // For files whose colors can't be read from GitHub's page
+  highlightCode?: (
     repository: RepositoryInfo,
     path: string,
     text: string,
   ) => Promise<string>
-  // null when the language isn't supported
-  highlightCode: (
-    repository: RepositoryInfo,
-    path: string,
-    text: string,
-  ) => Promise<string | null>
 }

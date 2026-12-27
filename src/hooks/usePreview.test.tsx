@@ -86,6 +86,38 @@ describe('usePreview', () => {
     )
   })
 
+  it('takes colors from the file page when it has the same text', async () => {
+    let text = 'const a = 1'
+    server.use(
+      http.get('https://github.com/brumm/tako/blob/main/src/*', () =>
+        HttpResponse.text(
+          `<script data-target="react-app.embeddedData">${JSON.stringify({
+            payload: {
+              'codeViewBlobLayoutRoute.StyledBlob': {
+                rawLines: [text],
+                stylingDirectives: [[[0, 5, 'pl-k']]],
+              },
+            },
+          })}</script>`,
+        ),
+      ),
+    )
+    renderedMarkdown('<pre>api</pre>')
+
+    const { result } = preview('src/same.ts', 'const a = 1\r\n')
+    await waitFor(() =>
+      expect(result.current).toMatchObject({
+        html: '<pre><span class="pl-k">const</span> a = 1</pre>',
+      }),
+    )
+
+    text = 'const a = 2'
+    const { result: outdated } = preview('src/newer.ts', 'const a = 1')
+    await waitFor(() =>
+      expect(outdated.current).toMatchObject({ html: '<pre>api</pre>' }),
+    )
+  })
+
   it('highlights extensionless files by name', async () => {
     let body = ''
     server.use(

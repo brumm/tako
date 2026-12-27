@@ -2,7 +2,6 @@ import invariant from 'tiny-invariant'
 import type { RepositoryInfo } from '../types'
 import { fetchPageBlame } from './blame'
 import { fetchPageComparison } from './compare'
-import { getExtension } from './file-kind'
 import {
   assertOk,
   fetchGithubJson,
@@ -192,6 +191,18 @@ const fetchRawFile: Source['fetchRawFile'] = async ({ repository, path }) => {
   return text.includes('\0') ? null : text
 }
 
+export const renderPageMarkdown: Source['renderMarkdown'] = async (
+  repository,
+  path,
+) => {
+  const { payload } = await fetchPageJson<{
+    payload: { codeViewBlobRoute: { richText: string | null } }
+  }>(repository, 'blob', path)
+  const { richText } = payload.codeViewBlobRoute
+  invariant(richText, `No rendered markdown: ${path}`)
+  return rewriteRichText(richText, repository)
+}
+
 export const pageSource: Source = {
   hasFileMetadata: false,
   resolveRepository,
@@ -203,16 +214,5 @@ export const pageSource: Source = {
   fetchBlame: fetchPageBlame,
   fetchComparison: fetchPageComparison,
   fetchRefs: fetchPageRefs,
-  renderMarkdown: async (repository, path) => {
-    const { payload } = await fetchPageJson<{
-      payload: { codeViewBlobRoute: { richText: string | null } }
-    }>(repository, 'blob', path)
-    const { richText } = payload.codeViewBlobRoute
-    invariant(richText, `No rendered markdown: ${path}`)
-    return rewriteRichText(richText, repository)
-  },
-  highlightCode: async (_repository, path, text) => {
-    const { highlight } = await import('./highlight')
-    return highlight(text, getExtension(path))
-  },
+  renderMarkdown: renderPageMarkdown,
 }
