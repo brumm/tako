@@ -135,11 +135,12 @@ describe('tree keyboard navigation', () => {
     focusTree()
     expect(tabStops()).toHaveLength(1)
 
+    const collapseAll = await screen.findByLabelText('Collapse all directories')
+    expect(collapseAll).toBeDisabled()
     await userEvent.keyboard('l')
-    await userEvent.click(
-      await screen.findByLabelText('Collapse all directories'),
-    )
+    await userEvent.click(collapseAll)
     expect(useTakoStore.getState().expandedPaths.size).toBe(0)
+    expect(collapseAll).toBeDisabled()
     expect(tabStops()).toHaveLength(1)
   })
 })

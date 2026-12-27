@@ -22,11 +22,13 @@ export const LatestRepoCommit = () => {
 
   return (
     <div
-      className="d-flex flex-items-center gap-2 p-2 pl-3 bgColor-muted f5"
+      className="d-flex flex-items-center gap-2 bgColor-muted f5"
       style={{
+        padding: '8px 8px 8px 16px',
         borderBottom: 'var(--borderWidth-thin) solid var(--borderColor-muted)',
       }}
     >
+      <CollapseAllButton />
       <div className="d-flex flex-items-center gap-2 flex-auto min-width-0">
         {mostRecentRepoCommit.author && authorUrl && (
           <>
@@ -62,7 +64,6 @@ export const LatestRepoCommit = () => {
         <HistoryIcon />
         {mostRecentRepoCommit.totalCommitCount} Commits
       </a>
-      <CollapseAllButton />
     </div>
   )
 }
