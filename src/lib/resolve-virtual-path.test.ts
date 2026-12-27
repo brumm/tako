@@ -1,4 +1,5 @@
 import { Octokit } from '@octokit/rest'
+import { createApiSource } from './api-source'
 import { describe, expect, it } from 'vitest'
 import { mockRepoObjects } from '../test/mocks/github'
 import { resolveVirtualPath } from './resolve-virtual-path'
@@ -6,7 +7,7 @@ import { resolveVirtualPath } from './resolve-virtual-path'
 const repository = { owner: 'brumm', repo: 'tako', ref: 'main' }
 const resolve = (virtualPath: string, rootPath?: string) =>
   resolveVirtualPath(
-    { client: new Octokit(), repository },
+    { source: createApiSource(new Octokit()), repository },
     virtualPath,
     rootPath,
   )

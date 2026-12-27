@@ -1,10 +1,10 @@
-import { Octokit } from '@octokit/rest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import clsx from 'clsx'
 import { createContext, useContext, useMemo } from 'react'
 
 import { queryClient } from '../queryClient'
+import type { Source } from '../lib/source'
 import { useTakoStore } from '../store'
 import { RepositoryInfo } from '../types'
 import { CompareBar } from './CompareBar'
@@ -13,12 +13,12 @@ import { LatestRepoCommit } from './LatestRepoCommit'
 import { Preview } from './Preview'
 import { TreeGrid } from './TreeGrid'
 
-export type TakoSource = {
+export type RepositorySource = {
   repository: RepositoryInfo
-  client: Octokit
+  source: Source
 }
 
-export type TakoContextProps = TakoSource & {
+export type TakoContextProps = RepositorySource & {
   pageRepository: RepositoryInfo // differs from repository in submodules
 }
 
@@ -26,20 +26,20 @@ const TakoContext = createContext<TakoContextProps>({} as TakoContextProps)
 
 export const TakoProvider = ({
   repository,
-  client: optionalClient,
+  source: optionalSource,
   children,
 }: {
   repository: RepositoryInfo
-  client?: Octokit
+  source?: Source
   children: React.ReactNode
 }) => {
   const tako = useTako()
-  const client = optionalClient || tako.client
+  const source = optionalSource || tako.source
   const pageRepository = tako.pageRepository ?? repository
 
   const contextValue = useMemo(
-    () => ({ repository, pageRepository, client }),
-    [repository, pageRepository, client],
+    () => ({ repository, pageRepository, source }),
+    [repository, pageRepository, source],
   )
   return (
     <TakoContext.Provider value={contextValue}>{children}</TakoContext.Provider>

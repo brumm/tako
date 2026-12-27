@@ -1,12 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTako } from '../components/Tako'
-import { getExtension, getFileKind } from '../lib/file-kind'
-import {
-  canRenderMarkdown,
-  frontmatterToCodeBlock,
-  rewriteMarkdownHtml,
-  toCodeBlock,
-} from '../lib/markdown'
+import { getFileKind } from '../lib/file-kind'
+import { canRenderMarkdown } from '../lib/markdown'
 import { blobUrl } from '../lib/repo-urls'
 import type { PreviewFile, PreviewMode } from '../types'
 import { useRawFile } from './useRawFile'
@@ -50,22 +45,10 @@ export const usePreview = (
       isMarkdown,
       canHighlight ? text : null,
     ],
-    queryFn: async () => {
-      const context = `${repository.owner}/${repository.repo}`
-      if (isMarkdown) {
-        const response = await tako.client.markdown.render({
-          text: frontmatterToCodeBlock(text!),
-          mode: 'gfm',
-          context,
-        })
-        return rewriteMarkdownHtml(response.data, repository, path)
-      }
-      const response = await tako.client.markdown.render({
-        text: toCodeBlock(text!, getExtension(path)),
-        context,
-      })
-      return response.data
-    },
+    queryFn: () =>
+      isMarkdown
+        ? tako.source.renderMarkdown(repository, path, text!)
+        : tako.source.highlightCode(repository, path, text!),
     enabled: canHighlight && !isImage && mode !== 'diff',
   })
 
@@ -89,5 +72,5 @@ export const usePreview = (
       ? { kind: 'markdown', html: highlightQuery.data }
       : { kind: 'loading' }
   }
-  return { kind: 'code', text, html: highlightQuery.data }
+  return { kind: 'code', text, html: highlightQuery.data ?? undefined }
 }

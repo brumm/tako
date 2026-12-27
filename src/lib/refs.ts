@@ -1,7 +1,7 @@
 import type { Octokit } from '@octokit/rest'
 import invariant from 'tiny-invariant'
 import type { RepositoryInfo } from '../types'
-import { pageFetch } from './github-page-api'
+import { assertOk, pageFetch } from './github-page-api'
 
 export type Refs = {
   defaultBranch: string
@@ -22,15 +22,16 @@ export const fetchRefs = async (
 
 // Undocumented endpoint behind github.com's own branch picker, returns every
 // ref in one request with the default branch first
-const fetchPageRefs = async ({ owner, repo }: RepositoryInfo) => {
+export const fetchPageRefs = async ({ owner, repo }: RepositoryInfo) => {
   const [branches, tags] = await Promise.all(
     ['branch', 'tag'].map(async (type) => {
       const response = await pageFetch(
         `https://github.com/${owner}/${repo}/refs?type=${type}`,
         { headers: { Accept: 'application/json' } },
       )
-      invariant(response.ok, `refs ${response.status}: ${type}`)
-      const { refs } = (await response.json()) as { refs: string[] }
+      const { refs } = (await assertOk(response, `refs ${type}`).json()) as {
+        refs: string[]
+      }
       return refs
     }),
   )

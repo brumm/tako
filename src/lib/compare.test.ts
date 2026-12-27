@@ -51,7 +51,7 @@ describe('fetchComparison', () => {
     })
   })
 
-  it('detects the file limit and passes refs with slashes', async () => {
+  it('reads past the file limit from the page or reports it', async () => {
     let basehead = ''
     server.use(
       http.get(
@@ -70,6 +70,10 @@ describe('fetchComparison', () => {
           })
         },
       ),
+      http.get(
+        'https://github.com/brumm/tako/compare/*',
+        () => new HttpResponse(null, { status: 500 }),
+      ),
     )
     const comparison = await fetchComparison(
       new Octokit(),
@@ -78,5 +82,16 @@ describe('fetchComparison', () => {
     )
     expect(basehead).toBe('feature/x...main')
     expect(comparison.isTruncated).toBe(true)
+
+    server.use(
+      http.get('https://github.com/brumm/tako/compare/*', () =>
+        HttpResponse.text(
+          'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n',
+        ),
+      ),
+    )
+    expect(
+      await fetchComparison(new Octokit(), repository, 'feature/x'),
+    ).toMatchObject({ count: 1, isTruncated: false })
   })
 })

@@ -1,11 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { TakoSource, useTako } from '../components/Tako'
-import { fetchRefs } from '../lib/refs'
+import { RepositorySource, useTako } from '../components/Tako'
 
-export const refsQueryConfig = (tako: TakoSource) =>
+export const refsQueryConfig = (tako: RepositorySource) =>
   queryOptions({
     queryKey: ['refs', tako.repository.owner, tako.repository.repo],
-    queryFn: () => fetchRefs(tako.client, tako.repository),
+    queryFn: () => tako.source.fetchRefs(tako.repository),
   })
 
 export const useRefsQuery = () => useQuery(refsQueryConfig(useTako()))

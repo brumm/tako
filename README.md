@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/785d5fe5-487f-4e63-b4c7-21e1490af200
 
 Chrome/Firefox WebExtension (Manifest V3)
 
-Requires GitHub personal access token for API access.
+Works on public repositories out of the box. Add a GitHub personal access token for private ones.
 
 ## Development
 

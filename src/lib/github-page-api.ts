@@ -1,4 +1,3 @@
-import invariant from 'tiny-invariant'
 import type { RepositoryInfo } from '../types'
 
 // Undocumented endpoints behind github.com's own UI, authenticated by session
@@ -7,17 +6,31 @@ export const fetchPageJson = async <T>(
   { owner, repo, ref }: RepositoryInfo,
   route: string,
   path = '',
-) => {
-  const segments = [owner, repo, route, ...ref.split('/')]
-  if (path) {
-    segments.push(...path.split('/'))
-  }
+) =>
+  fetchGithubJson<T>([
+    owner,
+    repo,
+    route,
+    ...ref.split('/'),
+    ...(path ? path.split('/') : []),
+  ])
+
+export const fetchGithubJson = async <T>(segments: string[]) => {
   const response = await pageFetch(
     `https://github.com/${segments.map(encodeURIComponent).join('/')}`,
     { headers: { Accept: 'application/json' } },
   )
-  invariant(response.ok, `${route} ${response.status}: ${path}`)
-  return (await response.json()) as T
+  return (await assertOk(response, segments.join('/')).json()) as T
+}
+
+// Keeps the status, queries decide by it whether to retry
+export const assertOk = (response: Response, name: string) => {
+  if (!response.ok) {
+    throw Object.assign(new Error(`${name} ${response.status}`), {
+      status: response.status,
+    })
+  }
+  return response
 }
 
 // Firefox content scripts only send the page's cookies through content.fetch

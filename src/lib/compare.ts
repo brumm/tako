@@ -1,6 +1,9 @@
 import type { Octokit } from '@octokit/rest'
 import type { RepositoryInfo } from '../types'
+import { assertOk, pageFetch } from './github-page-api'
+import { parseGitDiff } from './diff'
 import type { TreeEntry } from './repo-tree'
+import { compareUrl } from './repo-urls'
 
 export type ChangedFile = {
   path: string
@@ -41,7 +44,6 @@ const STATUSES: Record<string, ChangedFile['status'] | undefined> = {
   removed: 'removed',
 }
 
-// Changes on the repository's ref since it diverged from base
 export const fetchComparison = async (
   client: Octokit,
   repository: RepositoryInfo,
@@ -73,11 +75,25 @@ export const fetchComparison = async (
       : []
   })
 
-  return createComparison(
-    files,
-    { ...repository, ref: data.merge_base_commit.sha },
-    rawFiles.length >= MAX_FILES,
+  const baseRepository = { ...repository, ref: data.merge_base_commit.sha }
+  if (rawFiles.length < MAX_FILES) {
+    return createComparison(files, baseRepository)
+  }
+  return fetchPageComparison(repository, base).catch(() =>
+    createComparison(files, baseRepository, true),
   )
+}
+
+// The page doesn't name the merge base, so removed files are read from base
+export const fetchPageComparison = async (
+  repository: RepositoryInfo,
+  base: string,
+) => {
+  const response = await pageFetch(
+    `https://github.com${compareUrl(repository, base)}.diff`,
+  )
+  const text = await assertOk(response, `compare ${base}`).text()
+  return createComparison(parseGitDiff(text), { ...repository, ref: base })
 }
 
 export const createComparison = (

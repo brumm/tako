@@ -1,3 +1,4 @@
+import { createApiSource } from '../lib/api-source'
 import { Octokit } from '@octokit/rest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -29,7 +30,7 @@ const renderTree = (path: string) =>
   render(
     <QueryClientProvider client={queryClient}>
       <TakoProvider
-        client={new Octokit()}
+        source={createApiSource(new Octokit())}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <div role="grid">

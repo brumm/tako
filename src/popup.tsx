@@ -98,10 +98,6 @@ const TokenSection = () => {
   const token = loadTokenMutation.data
   const isTokenValid = validateMutation.data
 
-  if (!token) {
-    return null
-  }
-
   return (
     <div className="token-section">
       <div className="token-header">GitHub Token</div>
@@ -131,7 +127,7 @@ const TokenSection = () => {
       ) : confirmingRemoval ? (
         <div className="token-edit">
           <span className="toggle-label">
-            Remove token? Tako will ask for a new one.
+            Remove token? Public repositories keep working.
           </span>
           <div className="token-actions">
             <button
@@ -149,6 +145,15 @@ const TokenSection = () => {
               Cancel
             </button>
           </div>
+        </div>
+      ) : !token ? (
+        <div className="token-display">
+          <span className="toggle-label">
+            Optional, for private repositories
+          </span>
+          <button onClick={() => setEditingToken(true)} className="btn-change">
+            Add
+          </button>
         </div>
       ) : (
         <div className="token-display">

@@ -1,5 +1,6 @@
 import { Octokit } from '@octokit/rest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { createApiSource } from '../lib/api-source'
 import { describe, expect, it } from 'vitest'
 import { Tako, TakoProvider } from './Tako'
 
@@ -9,7 +10,7 @@ describe('Tako', () => {
 
     render(
       <TakoProvider
-        client={octokit}
+        source={createApiSource(octokit)}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />
@@ -29,7 +30,7 @@ describe('Tako', () => {
 
     render(
       <TakoProvider
-        client={octokit}
+        source={createApiSource(octokit)}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />

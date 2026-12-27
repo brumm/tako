@@ -2,6 +2,7 @@ import { Octokit } from '@octokit/rest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import { createApiSource } from '../lib/api-source'
 import { useTakoStore } from '../store'
 import { Tako, TakoProvider } from './Tako'
 
@@ -10,7 +11,10 @@ const repository = { owner: 'brumm', repo: 'tako', ref: 'main' }
 const renderTako = async (compareBase: string | null = null) => {
   useTakoStore.setState({ compareBase })
   render(
-    <TakoProvider client={new Octokit()} repository={repository}>
+    <TakoProvider
+      source={createApiSource(new Octokit())}
+      repository={repository}
+    >
       <Tako />
     </TakoProvider>,
   )

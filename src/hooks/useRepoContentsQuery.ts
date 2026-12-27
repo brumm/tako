@@ -1,11 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { TakoSource, useTako } from '../components/Tako'
-import { fetchTreeEntries } from '../lib/repo-tree'
+import { RepositorySource, useTako } from '../components/Tako'
 
-export const repoContentsQueryConfig = (tako: TakoSource, path: string) =>
+export const repoContentsQueryConfig = (tako: RepositorySource, path: string) =>
   queryOptions({
     queryKey: ['contents', tako.repository, path],
-    queryFn: () => fetchTreeEntries(tako.client, tako.repository, path),
+    queryFn: () => tako.source.fetchTreeEntries(tako.repository, path),
   })
 
 export const useRepoContentsQuery = (path: string, config = {}) => {

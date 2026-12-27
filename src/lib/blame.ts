@@ -40,7 +40,10 @@ type RawPageBlame = {
   >
 }
 
-const fetchPageBlame = async (repository: RepositoryInfo, path: string) => {
+export const fetchPageBlame = async (
+  repository: RepositoryInfo,
+  path: string,
+) => {
   const { payload } = await fetchPageJson<{
     payload: { codeViewBlameRoute: { blame: RawPageBlame } }
   }>(repository, 'blame', path)

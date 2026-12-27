@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useTakoStore } from '../store'
 import {
@@ -57,6 +57,30 @@ describe('github page', () => {
     await act(() => mountTako(<div className="tako" />))
 
     expect(document.querySelectorAll('.tako-container')).toHaveLength(1)
+  })
+
+  it('survives github replacing the page', async () => {
+    await act(() => mountTako(<div className="tako">tako</div>))
+    act(() => previewFile())
+    const container = document.querySelector('.tako-container')
+
+    document.body.innerHTML = githubRepoTreeMarkup
+    await waitFor(() =>
+      expect(getFileTree().nextElementSibling).toBe(container),
+    )
+    expect(isTakoMounted()).toBe(true)
+    expect(getFileTree()).toHaveClass('d-none')
+    expect(getSidebar()).toHaveClass('d-none')
+    expect(useTakoStore.getState().previewedFile).not.toBeNull()
+  })
+
+  it('stays gone after unmounting', async () => {
+    await act(() => mountTako(<div className="tako" />))
+    act(() => unmountTako())
+
+    document.body.innerHTML = githubRepoTreeMarkup
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.querySelector('.tako-container')).toBeNull()
   })
 
   it('widens the layout while a file is previewed', async () => {

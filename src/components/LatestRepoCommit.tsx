@@ -16,11 +16,9 @@ export const LatestRepoCommit = () => {
 
   const commitUrl = `/${repository.owner}/${repository.repo}/commit/${mostRecentRepoCommit.sha}`
   const commitsUrl = `/${repository.owner}/${repository.repo}/commits/${repository.ref}/`
-  const authorUrl = mostRecentRepoCommit.author?.login
+  const authorUrl = mostRecentRepoCommit.author
     ? `/${mostRecentRepoCommit.author.login}`
     : null
-
-  const [commitMessageTitle] = mostRecentRepoCommit.commit.message.split('\n')
 
   return (
     <div
@@ -38,7 +36,7 @@ export const LatestRepoCommit = () => {
                 alt={mostRecentRepoCommit.author.login}
                 width="20"
                 height="20"
-                src={mostRecentRepoCommit.author.avatar_url}
+                src={mostRecentRepoCommit.author.avatarUrl}
               />
             </a>
             <a
@@ -51,7 +49,7 @@ export const LatestRepoCommit = () => {
         )}
         <span className="Truncate d-none d-sm-flex">
           <a href={commitUrl} className="Truncate-text Link--secondary">
-            {commitMessageTitle}
+            {mostRecentRepoCommit.title}
           </a>
         </span>
       </div>

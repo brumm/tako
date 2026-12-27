@@ -1,4 +1,4 @@
-import type { TakoSource } from '../components/Tako'
+import type { RepositorySource } from '../components/Tako'
 import { comparisonQueryConfig } from '../hooks/useComparison'
 import { repoContentsQueryConfig } from '../hooks/useRepoContentsQuery'
 import { symlinkQueryConfig } from '../hooks/useSymlinkQuery'
@@ -7,7 +7,7 @@ import type { PreviewFile } from '../types'
 
 // Walks the tree like a user would, through symlinks and into submodules
 export const resolveVirtualPath = async (
-  { client, repository }: TakoSource,
+  { source, repository }: RepositorySource,
   virtualPath: string,
   rootPath = '',
 ): Promise<PreviewFile | null> => {
@@ -16,7 +16,7 @@ export const resolveVirtualPath = async (
   const names = virtualPath.slice(isInRoot ? rootPath.length + 1 : 0).split('/')
 
   for (const [index, name] of names.entries()) {
-    const tako = { client, repository }
+    const tako = { source, repository }
     const entries = await queryClient.fetchQuery(
       repoContentsQueryConfig(tako, path),
     )
@@ -53,7 +53,7 @@ export const resolveVirtualPath = async (
 
 // Files that a comparison lists as removed aren't in the tree anymore
 export const resolveRemovedFile = async (
-  tako: TakoSource,
+  tako: RepositorySource,
   path: string,
   compareBase: string,
 ): Promise<PreviewFile | null> => {

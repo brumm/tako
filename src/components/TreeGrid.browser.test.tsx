@@ -1,4 +1,5 @@
 import { Octokit } from '@octokit/rest'
+import { createApiSource } from '../lib/api-source'
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -10,7 +11,7 @@ const renderTako = async () => {
     <>
       <button>before</button>
       <TakoProvider
-        client={new Octokit()}
+        source={createApiSource(new Octokit())}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />

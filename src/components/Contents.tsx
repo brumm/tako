@@ -1,7 +1,7 @@
 import { useComparison } from '../hooks/useComparison'
 import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
 import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
-import { compareTreeEntries } from '../lib/repo-tree'
+import { sortTreeEntries } from '../lib/repo-tree'
 import { useTakoStore } from '../store'
 import { SymlinkItem, TreeItem } from './Item'
 import { TakoProvider, useTako } from './Tako'
@@ -33,6 +33,13 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
   })
   const entries = isRemoved ? [] : query.data
 
+  if (query.isError && !entries) {
+    return (
+      <div className="Box-row py-2 color-fg-muted">
+        Couldn&apos;t load this directory
+      </div>
+    )
+  }
   if (!entries) {
     return null
   }
@@ -46,8 +53,7 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
 
   return (
     <>
-      {[...entries, ...removedEntries]
-        .sort(compareTreeEntries)
+      {sortTreeEntries([...entries, ...removedEntries])
         .filter(
           (entry) =>
             !isOnlyChangesVisible || !comparison || getChange(entry.path),

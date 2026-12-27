@@ -1,11 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { TakoSource, useTako } from '../components/Tako'
-import { fetchRepoPaths } from '../lib/repo-paths'
+import { RepositorySource, useTako } from '../components/Tako'
 
-export const repoPathsQueryConfig = (tako: TakoSource, sha: string) =>
+export const repoPathsQueryConfig = (tako: RepositorySource, sha: string) =>
   queryOptions({
     queryKey: ['repoPaths', tako.repository, sha],
-    queryFn: () => fetchRepoPaths(tako.client, tako.repository, sha),
+    queryFn: () => tako.source.fetchRepoPaths(tako.repository, sha),
     staleTime: Infinity,
   })
 

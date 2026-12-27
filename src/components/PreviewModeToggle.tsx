@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { canDiff, useFileChange, usePreviewMode } from '../hooks/useComparison'
 import { hasSourceMode } from '../lib/file-kind'
 import { useTakoStore } from '../store'
@@ -27,7 +28,9 @@ export const PreviewModeToggle = ({ file }: { file: PreviewFile }) => {
         <button
           key={mode}
           type="button"
-          className="btn btn-sm BtnGroup-item"
+          className={clsx('btn btn-sm BtnGroup-item', {
+            selected: previewMode === mode,
+          })}
           aria-pressed={previewMode === mode}
           onClick={() => setPreviewMode(mode)}
         >

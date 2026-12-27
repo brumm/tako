@@ -1,3 +1,4 @@
+import { createApiSource } from '../lib/api-source'
 import { Octokit } from '@octokit/rest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
@@ -14,7 +15,10 @@ const renderPreview = async (html: string) => {
     http.post('https://api.github.com/markdown', () => HttpResponse.text(html)),
   )
   render(
-    <TakoProvider client={new Octokit()} repository={repository}>
+    <TakoProvider
+      source={createApiSource(new Octokit())}
+      repository={repository}
+    >
       <Tako />
     </TakoProvider>,
   )

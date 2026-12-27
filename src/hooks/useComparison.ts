@@ -1,22 +1,22 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { TakoSource, useTako } from '../components/Tako'
-import { ChangedFile, fetchComparison } from '../lib/compare'
+import { RepositorySource, useTako } from '../components/Tako'
+import type { ChangedFile } from '../lib/compare'
 import { getFileKind } from '../lib/file-kind'
 import { useTakoStore } from '../store'
 import type { PreviewFile, PreviewMode } from '../types'
 
-export const comparisonQueryConfig = (tako: TakoSource, base: string) =>
+export const comparisonQueryConfig = (tako: RepositorySource, base: string) =>
   queryOptions({
     queryKey: ['comparison', tako.repository, base],
-    queryFn: () => fetchComparison(tako.client, tako.repository, base),
+    queryFn: () => tako.source.fetchComparison(tako.repository, base),
   })
 
 // Always about the page's repository, also when used inside of a submodule
 export const useComparison = () => {
-  const { client, pageRepository } = useTako()
+  const { source, pageRepository } = useTako()
   const base = useTakoStore((state) => state.compareBase)
   return useQuery({
-    ...comparisonQueryConfig({ client, repository: pageRepository }, base!),
+    ...comparisonQueryConfig({ source, repository: pageRepository }, base!),
     enabled: base !== null,
   })
 }
