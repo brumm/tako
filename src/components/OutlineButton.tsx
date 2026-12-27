@@ -4,6 +4,7 @@ import type { Outline, OutlineItem } from '../lib/symbols'
 import { truncateStyle } from '../lib/truncate-style'
 import { scrollToLine } from './CodePreview'
 import { ListUnorderedIcon } from './icons'
+import { Tooltip } from './Tooltip'
 
 const WIDTH = 320
 
@@ -46,21 +47,23 @@ export const OutlineButton = ({ path }: { path: string }) => {
 
   return (
     <>
-      <button
-        type="button"
-        className="btn-octicon"
-        aria-label="Outline"
-        title="Outline"
-        aria-expanded={isOpen}
-        popoverTarget="tako-outline"
-        onClick={(event) => {
-          const { bottom, right } = event.currentTarget.getBoundingClientRect()
-          setPosition({ top: bottom + 4, left: Math.max(8, right - WIDTH) })
-          setHeadings(getRenderedHeadings())
-        }}
-      >
-        <ListUnorderedIcon />
-      </button>
+      <Tooltip label="Outline">
+        <button
+          type="button"
+          className="btn-octicon"
+          aria-label="Outline"
+          aria-expanded={isOpen}
+          popoverTarget="tako-outline"
+          onClick={(event) => {
+            const { bottom, right } =
+              event.currentTarget.getBoundingClientRect()
+            setPosition({ top: bottom + 4, left: Math.max(8, right - WIDTH) })
+            setHeadings(getRenderedHeadings())
+          }}
+        >
+          <ListUnorderedIcon />
+        </button>
+      </Tooltip>
       <div
         ref={popoverRef}
         id="tako-outline"

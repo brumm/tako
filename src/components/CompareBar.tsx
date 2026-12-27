@@ -8,6 +8,7 @@ import { CHANGE_STATUSES, LineCounts } from './ChangeCell'
 import { FuzzyPicker } from './FuzzyPicker'
 import { FileIcon, XCircleIcon } from './icons'
 import { useTako } from './Tako'
+import { Tooltip } from './Tooltip'
 
 export const CompareBar = () => {
   const base = useTakoStore((state) => state.compareBase)
@@ -83,15 +84,16 @@ const ActiveCompareBar = ({ base }: { base: string }) => {
         </>
       )}
       <span className="flex-auto" />
-      <button
-        type="button"
-        className="btn-octicon"
-        aria-label="Stop comparing"
-        title="Stop comparing"
-        onClick={() => setCompareBase(null)}
-      >
-        <XCircleIcon />
-      </button>
+      <Tooltip label="Stop comparing">
+        <button
+          type="button"
+          className="btn-octicon"
+          aria-label="Stop comparing"
+          onClick={() => setCompareBase(null)}
+        >
+          <XCircleIcon />
+        </button>
+      </Tooltip>
       {isPickerOpen && comparison && (
         <ChangedFilePicker
           comparison={comparison}

@@ -6,6 +6,7 @@ import { useTakoStore } from '../store'
 import { FuzzyPicker } from './FuzzyPicker'
 import { GitCompareIcon } from './icons'
 import { useTako } from './Tako'
+import { Tooltip } from './Tooltip'
 
 export const CompareButton = () => {
   const tako = useTako()
@@ -17,19 +18,20 @@ export const CompareButton = () => {
 
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-sm d-flex flex-items-center gap-1 flex-shrink-0"
-        aria-label="Compare"
-        aria-pressed={isComparing}
-        title="Compare with a branch or tag"
-        onPointerEnter={prefetch}
-        onFocus={prefetch}
-        onClick={() => setIsOpen(true)}
-      >
-        <GitCompareIcon />
-        <span className="d-none d-md-block">Compare</span>
-      </button>
+      <Tooltip label="Compare with a branch or tag">
+        <button
+          type="button"
+          className="btn btn-sm d-flex flex-items-center gap-1 flex-shrink-0"
+          aria-label="Compare"
+          aria-pressed={isComparing}
+          onPointerEnter={prefetch}
+          onFocus={prefetch}
+          onClick={() => setIsOpen(true)}
+        >
+          <GitCompareIcon />
+          <span className="d-none d-md-block">Compare</span>
+        </button>
+      </Tooltip>
       {isOpen && <BasePicker onClose={() => setIsOpen(false)} />}
     </>
   )
