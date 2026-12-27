@@ -3,8 +3,20 @@ import type { RepositoryInfo } from '../types'
 export const encodePath = (path: string) =>
   path.split('/').map(encodeURIComponent).join('/')
 
-export const blobUrl = ({ owner, repo, ref }: RepositoryInfo, path: string) =>
-  `/${owner}/${repo}/blob/${encodePath(ref)}/${encodePath(path)}`
+const fileUrl =
+  (route: string) =>
+  ({ owner, repo, ref }: RepositoryInfo, path: string) =>
+    `/${owner}/${repo}/${route}/${encodePath(ref)}/${encodePath(path)}`
 
-export const rawUrl = ({ owner, repo, ref }: RepositoryInfo, path: string) =>
-  `https://github.com/${owner}/${repo}/raw/${encodePath(ref)}/${encodePath(path)}`
+export const blobUrl = fileUrl('blob')
+export const blameUrl = fileUrl('blame')
+export const historyUrl = fileUrl('commits')
+
+export const rawUrl = (repository: RepositoryInfo, path: string) =>
+  `https://github.com${fileUrl('raw')(repository, path)}`
+
+// Submodules and permalinks point at commits, only branches can be edited
+export const editUrl = (repository: RepositoryInfo, path: string) =>
+  /^[0-9a-f]{40}$/.test(repository.ref)
+    ? null
+    : fileUrl('edit')(repository, path)

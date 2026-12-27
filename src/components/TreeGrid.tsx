@@ -104,6 +104,7 @@ export const TreeGrid = ({
         const { previewedFile, onPreviewFile } = useTakoStore.getState()
         if (
           previewedFile &&
+          !document.querySelector(':popover-open') &&
           (activeElement === document.body || activeElement?.closest('.tako'))
         ) {
           event.preventDefault()

@@ -163,6 +163,62 @@ export const githubHandlers = [
     HttpResponse.json({ paths: ['README.md', 'src/index.ts'] }),
   ),
 
+  // GET github.com/{owner}/{repo}/blob/{ref}/{path}
+  http.get('https://github.com/:owner/:repo/blob/:ref/*', () =>
+    HttpResponse.json({
+      payload: {
+        codeViewBlobRoute: {
+          symbols: {
+            timed_out: false,
+            not_analyzed: false,
+            symbols: [
+              {
+                name: 'firstSymbol',
+                kind: 'function',
+                extent_start: 0,
+                extent_end: 10,
+                ident_utf16: { start: { line_number: 2 } },
+              },
+              {
+                name: 'lastSymbol',
+                kind: 'function',
+                extent_start: 20,
+                extent_end: 30,
+                ident_utf16: { start: { line_number: 150 } },
+              },
+            ],
+          },
+        },
+      },
+    }),
+  ),
+
+  // GET github.com/{owner}/{repo}/blame/{ref}/{path}
+  http.get('https://github.com/:owner/:repo/blame/:ref/*', () => {
+    const commit = (message: string) => ({
+      message,
+      authorAvatarUrl: null,
+      committerName: 'Test User',
+      committedDate: '2025-01-01T00:00:00.000Z',
+    })
+    return HttpResponse.json({
+      payload: {
+        codeViewBlameRoute: {
+          blame: {
+            ranges: {
+              10: { start: 1, end: 10, commitOid: 'aaa' },
+              202: { start: 11, end: 202, commitOid: 'bbb' },
+            },
+            commits: {
+              aaa: commit('first commit'),
+              bbb: commit('second commit'),
+            },
+          },
+        },
+      },
+    })
+  }),
+
   // POST /markdown
   http.post('https://api.github.com/markdown', () => {
     return HttpResponse.text('<h1>Tako</h1>\n<p>Test README content</p>')

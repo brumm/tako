@@ -67,11 +67,50 @@ describe('tree keyboard navigation', () => {
     expect(row('README.md')).toHaveFocus()
   })
 
+  it('leaves escape and tree keys to the outline while it is open', async () => {
+    await renderTako()
+    focusTree()
+    await userEvent.keyboard('{End}{Enter}')
+    const outline = () => screen.queryByLabelText('Filter outline')
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Outline' }),
+    )
+    await waitFor(() => expect(outline()).toHaveFocus())
+    await userEvent.keyboard('{Tab}k')
+    expect(useTakoStore.getState().hoveredFile?.path).toBe('README.md')
+
+    // focus outside of the popover must not close the preview either
+    ;(document.activeElement as HTMLElement).blur()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(outline()).not.toBeInTheDocument())
+    expect(useTakoStore.getState().previewedFile).not.toBeNull()
+
+    await userEvent.keyboard('{Escape}')
+    expect(useTakoStore.getState().previewedFile).toBeNull()
+  })
+
+  it('gets letter keys although the page swallows them', async () => {
+    await renderTako()
+    const swallow = (event: Event) => event.stopImmediatePropagation()
+    document.addEventListener('keydown', swallow, true)
+    focusTree()
+    await userEvent.keyboard('j')
+    document.removeEventListener('keydown', swallow, true)
+    expect(row('README.md')).toHaveFocus()
+  })
+
   it('leaves keys alone outside of the tree', async () => {
     await renderTako()
     await userEvent.click(screen.getByText('before'))
+    // the pointer can still rest on a row from an earlier test
+    const { hoveredFile } = useTakoStore.getState()
     await userEvent.keyboard('j{ArrowDown}{Enter}')
-    expect(useTakoStore.getState().hoveredFile).toBeNull()
+    expect(useTakoStore.getState()).toMatchObject({
+      hoveredFile,
+      previewedFile: null,
+    })
+    expect(screen.getByText('before')).toHaveFocus()
   })
 
   it('has a single tab stop for rows and collapses all', async () => {
