@@ -29,8 +29,41 @@ let mounted: {
   root: Root
   container: HTMLElement
   pathname: string
+  firstEntry?: string | null
   unsubscribe: () => void
 } | null = null
+
+// GitHub's router inserts the tree a while before it says that it's done
+export const onFileTree = (callback: () => void) => {
+  let fileTree: Element | null = null
+  const observer = new MutationObserver(() => {
+    const element =
+      document
+        .getElementById('folders-and-files')
+        ?.closest(SELECTORS.fileTree) ?? null
+    if (element !== fileTree) {
+      fileTree = element
+      if (element) {
+        callback()
+      }
+    }
+  })
+  observer.observe(document, { childList: true, subtree: true })
+}
+
+// The page can already be another one while its tree is still to come
+const FILE_TREE_TIMEOUT = 1_000
+
+const getFirstEntry = (fileTree: Element) =>
+  fileTree
+    .querySelector('tr[id^=folder-row-] a[aria-label]:not([data-testid])')
+    ?.getAttribute('href')
+
+const isOutdated = (fileTree: Element) =>
+  mounted !== null &&
+  mounted.pathname !== location.pathname &&
+  fileTree.contains(mounted.container) &&
+  mounted.firstEntry === getFirstEntry(fileTree)
 
 // Resolves as soon as the parser is through with the file tree, or to null when
 // the page has none that can be read
@@ -43,16 +76,32 @@ export const waitForPageTree = async (
     (element.parentElement !== null && isParsed(element.parentElement))
 
   const fileTree = await new Promise<Element | null>((resolve) => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const finish = (element: Element | null) => {
+      observer.disconnect()
+      document.removeEventListener('readystatechange', check)
+      clearTimeout(timeoutId)
+      resolve(element)
+    }
     const check = () => {
       const element = document.querySelector(SELECTORS.fileTree)
-      if (element ? isParsed(element) : document.readyState !== 'loading') {
-        observer.disconnect()
-        document.removeEventListener('readystatechange', check)
-        resolve(element)
+      if (element && !isOutdated(element)) {
+        if (isParsed(element)) {
+          finish(element)
+        }
+      } else if (document.readyState !== 'loading') {
+        timeoutId ??= setTimeout(
+          () => finish(document.querySelector(SELECTORS.fileTree)),
+          FILE_TREE_TIMEOUT,
+        )
       }
     }
     const observer = new MutationObserver(check)
-    observer.observe(document, { childList: true, subtree: true })
+    observer.observe(document, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['href'],
+    })
     document.addEventListener('readystatechange', check)
     check()
   })
@@ -61,14 +110,17 @@ export const waitForPageTree = async (
   return fileTree && repository ? readPageTree(fileTree, repository) : null
 }
 
-export const isTakoMounted = () => {
-  if (
-    mounted &&
-    (!mounted.container.isConnected || mounted.pathname !== location.pathname)
-  ) {
+export const isTakoMounted = () =>
+  mounted !== null &&
+  mounted.container.isConnected &&
+  mounted.pathname === location.pathname
+
+// Tako stays up until the next page's tree is there. When that one can't be
+// replaced, GitHub's has to show again
+export const unmountOutdatedTako = () => {
+  if (mounted && !isTakoMounted()) {
     unmountTako()
   }
-  return mounted !== null
 }
 
 export const mountTako = async (
@@ -80,6 +132,7 @@ export const mountTako = async (
   }
 
   const fileTree = await waitForElement(SELECTORS.fileTree)
+  unmountOutdatedTako()
   const container = createContainer()
 
   render(container, children, () => {
@@ -92,6 +145,9 @@ export const mountTako = async (
       cleanup()
     }
   })
+  if (mounted) {
+    mounted.firstEntry = getFirstEntry(fileTree)
+  }
   replaceFileTree(fileTree, container)
   stopKeeping = keepAttached(fileTree, container)
 }
@@ -146,6 +202,7 @@ export const mountTokenPrompt = async (children: ReactNode) => {
   }
 
   const body = await waitForElement('body')
+  unmountOutdatedTako()
   const container = createContainer()
   body.prepend(container)
 

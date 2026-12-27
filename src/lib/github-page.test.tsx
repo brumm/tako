@@ -5,7 +5,9 @@ import {
   isTakoMounted,
   mountTako,
   mountTokenPrompt,
+  onFileTree,
   previewTitle,
+  unmountOutdatedTako,
   unmountTako,
   waitForPageTree,
 } from './github-page'
@@ -99,6 +101,57 @@ describe('github page', () => {
       repository: { ...repository, ref: 'main' },
       path: '',
     })
+  })
+
+  it('waits for the next page while its tree is still the previous one', async () => {
+    const row = (name: string) =>
+      `<tr id="folder-row-0"><td><a aria-label="${name}, (Directory)" href="/brumm/tako/tree/main/${name}"></a></td></tr>`
+    const pathname = location.pathname
+    const table = document.querySelector('table')!
+    table.innerHTML = row('src')
+    await act(() => mountTako(<div className="tako" />))
+
+    history.pushState(null, '', '/brumm/tako/tree/main/src')
+    try {
+      const pageTree = waitForPageTree(() => ({ owner: 'brumm', repo: 'tako' }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(document.querySelector('.tako')).not.toBeNull()
+
+      table.innerHTML = row('docs')
+      expect((await pageTree)?.entries).toMatchObject([{ name: 'docs' }])
+    } finally {
+      history.pushState(null, '', pathname)
+    }
+  })
+
+  it("shows github's tree again when the next page isn't replaced", async () => {
+    const pathname = location.pathname
+    await act(() => mountTako(<div className="tako" />))
+    act(() => unmountOutdatedTako())
+    expect(isTakoMounted()).toBe(true)
+
+    history.pushState(null, '', '/brumm/tako/tree/main/src')
+    try {
+      act(() => unmountOutdatedTako())
+      expect(document.querySelector('.tako-container')).toBeNull()
+      expect(getFileTree()).not.toHaveClass('tako-replaced')
+    } finally {
+      history.pushState(null, '', pathname)
+    }
+  })
+
+  it('tells when github inserts a tree', async () => {
+    document.body.innerHTML = ''
+    let count = 0
+    onFileTree(() => count++)
+    document.body.innerHTML = githubRepoTreeMarkup.replace(
+      '<div data-hpc>',
+      '<div data-hpc><h2 id="folders-and-files"></h2>',
+    )
+    await waitFor(() => expect(count).toBe(1))
+    document.body.append(document.createElement('i'))
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(count).toBe(1)
   })
 
   it('stays gone after unmounting', async () => {

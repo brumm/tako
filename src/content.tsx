@@ -12,7 +12,9 @@ import {
   isTakoMounted,
   mountTako,
   mountTokenPrompt,
+  onFileTree,
   rerenderTako,
+  unmountOutdatedTako,
   unmountTako,
   waitForPageTree,
 } from './lib/github-page'
@@ -43,17 +45,27 @@ import type { RepositoryInfo } from './types'
 const preload = () => {
   const location = parseLocation()
   return {
+    location,
     preferences: loadPreferences(),
     remembered: location ? loadRemembered(location) : null,
   }
 }
 
+const getPreloaded = () => {
+  const location = parseLocation()
+  if (
+    location?.owner !== preloaded.location?.owner ||
+    location?.repo !== preloaded.location?.repo
+  ) {
+    preloadAgain()
+  }
+  return preloaded
+}
+
 let startingTako = false
-// Storage is read before anything else, waiting for it later would let GitHub's
-// tree show up
-const startTako = async (preloaded = preload()) => {
+const startTako = async () => {
   if (document.hidden) {
-    document.addEventListener('visibilitychange', () => startTako(preloaded), {
+    document.addEventListener('visibilitychange', () => startTako(), {
       once: true,
     })
     return
@@ -63,6 +75,7 @@ const startTako = async (preloaded = preload()) => {
     return
   }
   startingTako = true
+  const { pathname } = location
 
   try {
     const isRepoTree = detectRepoTree()
@@ -80,7 +93,8 @@ const startTako = async (preloaded = preload()) => {
       return
     }
 
-    const { takoEnabled, token } = await preloaded.preferences
+    const { preferences, remembered: loadingRemembered } = getPreloaded()
+    const { takoEnabled, token } = await preferences
     if (takoEnabled === false) {
       return
     }
@@ -91,7 +105,7 @@ const startTako = async (preloaded = preload()) => {
 
     // Everything else has to be there already, so that Tako can mount before
     // GitHub's tree is painted
-    const remembered = await preloaded.remembered
+    const remembered = await loadingRemembered
     if (!remembered) {
       return
     }
@@ -116,6 +130,10 @@ const startTako = async (preloaded = preload()) => {
     }
   } finally {
     startingTako = false
+    unmountOutdatedTako()
+    if (location.pathname !== pathname) {
+      startTako()
+    }
   }
 }
 
@@ -285,10 +303,23 @@ const renderTokenPrompt = async ({ invalidToken = false } = {}) => {
   })
 }
 
+// Storage is read before the tree arrives, waiting for it later would let
+// GitHub's show up
+let preloaded = preload()
+const preloadAgain = () => {
+  preloaded = preload()
+}
+
 document.addEventListener('DOMContentLoaded', () => startTako())
 document.addEventListener('turbo:render', () => startTako())
 // GitHub's own router, between pages of the same repository
 document.addEventListener('soft-nav:react-done', () => startTako())
+
+onFileTree(() => startTako())
+
+document.addEventListener('soft-nav:start', preloadAgain)
+document.addEventListener('turbo:click', preloadAgain)
+window.addEventListener('popstate', preloadAgain)
 
 startTako()
 
@@ -300,11 +331,13 @@ browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       break
     }
     case 'start': {
+      preloadAgain()
       startTako()
       sendResponse(true)
       break
     }
     case 'stop': {
+      preloadAgain()
       unmountTako()
       sendResponse(true)
       break

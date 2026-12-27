@@ -29,7 +29,7 @@ pnpm clean
   1. `renderTako()` - main app, reads through the API with a token and through github.com's page endpoints without one (or with an invalid one)
   2. `renderTokenPrompt()` - if the repository can't be read without a token
 - Uses `github-url-detection` to detect repo tree pages via `isRepoTree()`
-- Listens to `turbo:render` events to handle GitHub's SPA navigation
+- In-app navigation: `onFileTree()` starts Tako when GitHub inserts a tree, `turbo:render` and `soft-nav:react-done` come after it's painted. Storage is read when the navigation starts
 - Tako mounts before GitHub's tree is painted. Whatever gets in the way of that is visible to users:
   - `page-tree.ts` reads the directory from GitHub's rendered table, the requests for it only fill in the rest. Without a readable table everything is fetched first (`fetchTako()`)
   - `classic-content-script.ts` makes the build emit one classic script, module imports start after the first paint
