@@ -40,19 +40,14 @@ describe('Tako (Browser)', () => {
 
     const readmeLink = await screen.findByText('README.md')
 
-    expect(
-      document.querySelector('.position-absolute.top-0.right-0'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Close preview')).not.toBeInTheDocument()
 
     await userEvent.click(readmeLink)
 
     expect(await screen.findByText('Tako')).toBeInTheDocument()
     expect(screen.getByText('Test README content')).toBeInTheDocument()
 
-    const closeButton = document.querySelector(
-      '.position-absolute.top-0.right-0',
-    )
-    expect(closeButton).toBeInTheDocument()
+    expect(screen.getByLabelText('Close preview')).toBeInTheDocument()
 
     unmount()
   })

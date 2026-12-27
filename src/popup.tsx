@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import browser from 'webextension-polyfill'
 import takoIcon from './assets/icon-32.png'
+import { useSetting } from './hooks/useSetting'
+import { setSetting, Settings } from './lib/settings'
 import { queryClient } from './queryClient'
 
 type TokenValidation = {
@@ -164,9 +166,31 @@ const TokenSection = () => {
   )
 }
 
+const SettingToggle = ({
+  setting,
+  label,
+}: {
+  setting: keyof Settings
+  label: string
+}) => {
+  const isEnabled = useSetting(setting)
+  return (
+    <label className="toggle-container">
+      <span className="toggle-label">{label}</span>
+      <div className="toggle">
+        <input
+          type="checkbox"
+          checked={isEnabled}
+          onChange={() => setSetting(setting, !isEnabled)}
+        />
+        <span className="slider"></span>
+      </div>
+    </label>
+  )
+}
+
 const Popup = () => {
   const [enabled, setEnabled] = useState<boolean | null>(null)
-  const [collapseEnabled, setCollapseEnabled] = useState<boolean>(false)
 
   const checkRunningMutation = useMutation({
     mutationFn: async () => {
@@ -197,11 +221,6 @@ const Popup = () => {
 
   useEffect(() => {
     checkRunningMutation.mutate()
-
-    // Load collapse setting
-    browser.storage.sync.get('collapseDirs').then((result) => {
-      setCollapseEnabled((result.collapseDirs as boolean) || false)
-    })
   }, [])
 
   const handleToggle = async () => {
@@ -220,21 +239,6 @@ const Popup = () => {
     } else {
       await browser.storage.sync.set({ takoEnabled: false })
       await browser.tabs.sendMessage(tab.id, { action: 'stop' })
-    }
-  }
-
-  const handleCollapseToggle = async () => {
-    const newCollapseEnabled = !collapseEnabled
-    setCollapseEnabled(newCollapseEnabled)
-    await browser.storage.sync.set({ collapseDirs: newCollapseEnabled })
-
-    // Reload tab to apply changes
-    const [tab] = await browser.tabs.query({
-      active: true,
-      currentWindow: true,
-    })
-    if (tab.id) {
-      await browser.tabs.reload(tab.id)
     }
   }
 
@@ -261,18 +265,10 @@ const Popup = () => {
           <span className="slider"></span>
         </div>
       </label>
-      <label className="toggle-container">
-        <span className="toggle-label">Collapse nested directories</span>
-        <div className="toggle">
-          <input
-            id="collapse-toggle"
-            type="checkbox"
-            checked={collapseEnabled}
-            onChange={handleCollapseToggle}
-          />
-          <span className="slider"></span>
-        </div>
-      </label>
+      <SettingToggle
+        setting="collapseDirs"
+        label="Collapse nested directories"
+      />
       <TokenSection />
     </div>
   )
