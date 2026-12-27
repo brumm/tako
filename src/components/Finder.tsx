@@ -9,6 +9,7 @@ import { openFile } from '../lib/open-file'
 import { useTakoStore } from '../store'
 import { FuzzyPicker } from './FuzzyPicker'
 import { FileIcon, SearchIcon } from './icons'
+import { KeybindingHint } from './KeybindingHint'
 import { useTako } from './Tako'
 
 const NO_PATHS: string[] = []
@@ -40,13 +41,13 @@ export const Finder = ({ sha }: { sha: string }) => {
         className="btn btn-sm d-flex flex-items-center gap-1 flex-shrink-0"
         aria-label="Find file"
         aria-keyshortcuts="f"
-        title="Find file (f)"
         onPointerEnter={prefetch}
         onFocus={prefetch}
         onClick={() => setFinderOpen(true)}
       >
         <SearchIcon />
         <span className="d-none d-md-block">Find file</span>
+        <KeybindingHint>F</KeybindingHint>
       </button>
       {isOpen && <FinderDialog sha={sha} />}
     </>
