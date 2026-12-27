@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { TakoContextProps, useTako } from '../components/Tako'
-import { resolveSymlink } from '../lib/repo-tree'
+import { RepositorySource, useTako } from '../components/Tako'
 
-export const symlinkQueryConfig = (tako: TakoContextProps, path: string) => ({
+export const symlinkQueryConfig = (tako: RepositorySource, path: string) => ({
   queryKey: ['symlink', tako.repository, path],
-  queryFn: () => resolveSymlink(tako.client, tako.repository, path),
+  queryFn: () => tako.source.resolveSymlink(tako.repository, path),
 })
 
 export const useSymlinkQuery = (path: string, config = {}) => {

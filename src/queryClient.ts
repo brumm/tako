@@ -5,7 +5,9 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 1_000 * 60 * 2, // two minutes
       retry: (failureCount, error) =>
-        failureCount < 3 && !('status' in error && Number(error.status) < 500),
+        failureCount < 3 &&
+        !error.message.startsWith('Invariant failed') &&
+        !('status' in error && Number(error.status) < 500),
     },
   },
 })

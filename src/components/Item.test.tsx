@@ -1,3 +1,4 @@
+import { createApiSource } from '../lib/api-source'
 import { Octokit } from '@octokit/rest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -29,7 +30,7 @@ const renderTree = (path: string) =>
   render(
     <QueryClientProvider client={queryClient}>
       <TakoProvider
-        client={new Octokit()}
+        source={createApiSource(new Octokit())}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <div role="grid">
@@ -154,5 +155,37 @@ describe('tree items', () => {
     expect(
       await screen.findByText('broken-link (broken symlink)'),
     ).toBeInTheDocument()
+  })
+
+  it('shows file metadata and marks generated files', async () => {
+    mockRepoObjects['meta'] = {
+      __typename: 'Tree',
+      oid: 'meta-oid',
+      entries: [
+        {
+          name: 'out.js',
+          path: 'meta/out.js',
+          type: 'blob',
+          mode: 33188,
+          oid: 'out-oid',
+          submodule: null,
+          size: 20934,
+          lineCount: 1658,
+          isGenerated: true,
+          language: { name: 'JavaScript', color: '#f1e05a' },
+        },
+      ],
+    }
+    renderTree('meta')
+
+    expect(await screen.findByTitle('out.js (generated)')).toHaveClass(
+      'Link--secondary',
+    )
+    expect(screen.getByTitle('JavaScript, 1,658 lines')).toHaveTextContent(
+      '20 KB',
+    )
+
+    await clickRow('out.js')
+    expect(screen.queryByText('20 KB')).not.toBeInTheDocument()
   })
 })

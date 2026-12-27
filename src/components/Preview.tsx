@@ -1,27 +1,69 @@
-import { ReactNode } from 'react'
+import { usePreviewMode } from '../hooks/useComparison'
 import { usePreview } from '../hooks/usePreview'
+import { formatBytes } from '../lib/format-bytes'
+import { rawUrl } from '../lib/repo-urls'
 import { useTakoStore } from '../store'
+import type { PreviewFile } from '../types'
+import { CodePreview } from './CodePreview'
+import { DiffPreview } from './DiffPreview'
+import { LargeFileIcon } from './icons'
+import { MarkdownPreview } from './MarkdownPreview'
+import { PreviewHeader } from './PreviewHeader'
+import { TakoProvider } from './Tako'
 
+// Files in submodules belong to a different repository than the page
 export const Preview = () => {
   const previewedFile = useTakoStore((state) => state.previewedFile)!
-  const preview = usePreview(previewedFile)
+
+  return (
+    <TakoProvider repository={previewedFile.repository}>
+      <div className="d-flex flex-column flex-auto min-width-0 border-left">
+        <PreviewHeader file={previewedFile} />
+        <div className="d-flex flex-auto min-width-0" style={{ minHeight: 0 }}>
+          <PreviewContent file={previewedFile} />
+        </div>
+      </div>
+    </TakoProvider>
+  )
+}
+
+const PreviewContent = ({ file }: { file: PreviewFile }) => {
+  const previewMode = usePreviewMode(file)
+  const preview = usePreview(file, previewMode)
+
+  if (previewMode === 'diff') {
+    return <DiffPreview file={file} />
+  }
 
   switch (preview.kind) {
     case 'loading': {
       return null
     }
-    case 'unknown': {
+    case 'unknown':
+    case 'too-large': {
       return (
-        <div className="border-left d-flex flex-items-center flex-justify-center width-full">
-          Can&apos;t preview this file
+        <div className="d-flex flex-column gap-2 flex-items-center flex-justify-center width-full p-3">
+          <div>
+            {preview.kind === 'too-large'
+              ? `Too large to preview (${formatBytes(preview.size)})`
+              : "Can't preview this file"}
+          </div>
+          <a
+            className="btn btn-sm"
+            href={rawUrl(file.repository, file.path)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open raw file
+          </a>
         </div>
       )
     }
     case 'empty': {
       return (
-        <div className="border-left d-flex flex-items-center flex-justify-center width-full">
+        <div className="d-flex flex-items-center flex-justify-center width-full">
           <div className="d-flex flex-column gap-1 flex-items-center color-fg-muted">
-            <FileIcon />
+            <LargeFileIcon />
             <div>Empty file</div>
           </div>
         </div>
@@ -29,68 +71,16 @@ export const Preview = () => {
     }
     case 'image': {
       return (
-        <div className="p-3 border-left width-full">
-          <img
-            src={preview.src}
-            alt={previewedFile.path}
-            style={{ maxWidth: '100%' }}
-          />
+        <div className="p-3 width-full overflow-auto">
+          <img src={preview.src} alt={file.path} style={{ maxWidth: '100%' }} />
         </div>
       )
     }
     case 'markdown': {
-      return (
-        <div
-          dangerouslySetInnerHTML={{ __html: preview.html }}
-          className="overflow-auto markdown-body border-left p-3 width-full"
-        />
-      )
+      return <MarkdownPreview file={file} html={preview.html} />
     }
     case 'code': {
-      return (
-        <LineNumbers text={preview.text}>
-          {preview.html ? (
-            <div dangerouslySetInnerHTML={{ __html: preview.html }} />
-          ) : (
-            <pre>{preview.text}</pre>
-          )}
-        </LineNumbers>
-      )
+      return <CodePreview text={preview.text} html={preview.html} />
     }
   }
 }
-
-const LineNumbers = ({
-  text = '',
-  children,
-}: {
-  text?: string
-  children: ReactNode
-}) => {
-  const lines = Array.from(
-    { length: text.trim().split('\n').length || 0 },
-    (_, i) => i + 1,
-  )
-  return (
-    <div className="d-flex border-left p-3 gap-3 overflow-auto width-full">
-      <pre className="color-fg-subtle text-right">
-        {lines.map((line) => (
-          <div key={line}>{line}</div>
-        ))}
-      </pre>
-      {children}
-    </div>
-  )
-}
-
-const FileIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    width="24"
-    height="24"
-    className="octicon octicon-file"
-  >
-    <path d="M3 3a2 2 0 0 1 2-2h9.982a2 2 0 0 1 1.414.586l4.018 4.018A2 2 0 0 1 21 7.018V21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm2-.5a.5.5 0 0 0-.5.5v18a.5.5 0 0 0 .5.5h14a.5.5 0 0 0 .5-.5V8.5h-4a2 2 0 0 1-2-2v-4Zm10 0v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 0-.146-.336l-4.018-4.018A.5.5 0 0 0 15 2.5Z"></path>
-  </svg>
-)

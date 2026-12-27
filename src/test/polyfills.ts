@@ -20,6 +20,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 ;(() => {
   const browserStorage = new Map<string, any>()
   const storageListeners = new Set<Function>()
+  const localStorage = new Map<string, any>()
 
   const browserAPI = {
     storage: {
@@ -43,6 +44,22 @@ Object.defineProperty(globalThis, 'localStorage', {
             changes[key] = { oldValue, newValue: value }
           }
           storageListeners.forEach((listener) => listener(changes, 'sync'))
+        },
+        remove: async (key: string) => {
+          const oldValue = browserStorage.get(key)
+          browserStorage.delete(key)
+          storageListeners.forEach((listener) =>
+            listener({ [key]: { oldValue } }, 'sync'),
+          )
+        },
+      },
+      local: {
+        get: async (key: string) =>
+          localStorage.has(key) ? { [key]: localStorage.get(key) } : {},
+        set: async (items: Record<string, any>) => {
+          for (const [key, value] of Object.entries(items)) {
+            localStorage.set(key, value)
+          }
         },
       },
       onChanged: {

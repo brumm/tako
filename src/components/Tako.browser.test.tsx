@@ -1,5 +1,6 @@
 import { Octokit } from '@octokit/rest'
 import { render, screen } from '@testing-library/react'
+import { createApiSource } from '../lib/api-source'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { Tako, TakoProvider } from './Tako'
@@ -10,7 +11,7 @@ describe('Tako (Browser)', () => {
 
     render(
       <TakoProvider
-        client={octokit}
+        source={createApiSource(octokit)}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />
@@ -31,7 +32,7 @@ describe('Tako (Browser)', () => {
 
     const { unmount } = render(
       <TakoProvider
-        client={octokit}
+        source={createApiSource(octokit)}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />
@@ -40,19 +41,14 @@ describe('Tako (Browser)', () => {
 
     const readmeLink = await screen.findByText('README.md')
 
-    expect(
-      document.querySelector('.position-absolute.top-0.right-0'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Close preview')).not.toBeInTheDocument()
 
     await userEvent.click(readmeLink)
 
     expect(await screen.findByText('Tako')).toBeInTheDocument()
     expect(screen.getByText('Test README content')).toBeInTheDocument()
 
-    const closeButton = document.querySelector(
-      '.position-absolute.top-0.right-0',
-    )
-    expect(closeButton).toBeInTheDocument()
+    expect(screen.getByLabelText('Close preview')).toBeInTheDocument()
 
     unmount()
   })

@@ -8,7 +8,10 @@ export type HoverFile = {
 
 export type PreviewFile = HoverFile & {
   sha?: string
+  size?: number
 }
+
+export type PreviewMode = 'rendered' | 'source' | 'diff'
 
 export type RepositoryInfo = {
   owner: string

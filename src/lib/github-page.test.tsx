@@ -1,14 +1,16 @@
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useTakoStore } from '../store'
 import {
   isTakoMounted,
   mountTako,
   mountTokenPrompt,
+  previewTitle,
   unmountTako,
 } from './github-page'
 
 const githubRepoTreeMarkup = `
+  <div><div id="repo-title-component">tako</div></div>
   <div class="prc-PageLayout-PageLayoutContent-abc">
     <div class="prc-PageLayout-Content-abc" data-width="large">
       <div class="repo-content">
@@ -24,6 +26,7 @@ const githubRepoTreeMarkup = `
 const getFileTree = () => document.querySelector('[data-hpc]')!
 const getSidebar = () =>
   document.querySelector('[class^=prc-PageLayout-Pane-]')!
+const getTitle = () => document.querySelector('#repo-title-component')!
 const getLayout = () =>
   document.querySelector<HTMLElement>('[class^=prc-PageLayout-Content-]')!
 
@@ -59,6 +62,30 @@ describe('github page', () => {
     expect(document.querySelectorAll('.tako-container')).toHaveLength(1)
   })
 
+  it('survives github replacing the page', async () => {
+    await act(() => mountTako(<div className="tako">tako</div>))
+    act(() => previewFile())
+    const container = document.querySelector('.tako-container')
+
+    document.body.innerHTML = githubRepoTreeMarkup
+    await waitFor(() =>
+      expect(getFileTree().nextElementSibling).toBe(container),
+    )
+    expect(isTakoMounted()).toBe(true)
+    expect(getFileTree()).toHaveClass('d-none')
+    expect(getSidebar()).toHaveClass('d-none')
+    expect(useTakoStore.getState().previewedFile).not.toBeNull()
+  })
+
+  it('stays gone after unmounting', async () => {
+    await act(() => mountTako(<div className="tako" />))
+    act(() => unmountTako())
+
+    document.body.innerHTML = githubRepoTreeMarkup
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.querySelector('.tako-container')).toBeNull()
+  })
+
   it('widens the layout while a file is previewed', async () => {
     await act(() => mountTako(<div className="tako" />))
 
@@ -69,6 +96,38 @@ describe('github page', () => {
     act(() => useTakoStore.getState().onPreviewFile(null))
     expect(getSidebar()).not.toHaveClass('d-none')
     expect(getLayout().dataset.width).toBe('large')
+  })
+
+  it("takes over github's title while a file is previewed", async () => {
+    await act(() => mountTako(<div className="tako" />))
+
+    act(() => previewFile())
+    expect(getTitle()).toHaveClass('d-none')
+    expect(getTitle().nextElementSibling).toBe(previewTitle)
+
+    const title = getTitle()
+    title.replaceWith(title.cloneNode(true))
+    getTitle().classList.remove('d-none')
+    getTitle().parentElement!.append(document.createElement('i'))
+    await waitFor(() => expect(getTitle()).toHaveClass('d-none'))
+
+    act(() => useTakoStore.getState().onPreviewFile(null))
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(getTitle()).not.toHaveClass('d-none')
+    expect(previewTitle.isConnected).toBe(false)
+  })
+
+  it('takes over the breadcrumbs of a directory', async () => {
+    document.body.innerHTML = githubRepoTreeMarkup.replace(
+      '<div id="repo-title-component">tako</div>',
+      '<div id="path"><nav id="repos-header-breadcrumb--wide"></nav></div>',
+    )
+    await act(() => mountTako(<div className="tako" />))
+    act(() => previewFile())
+
+    const breadcrumbs = document.querySelector('#path')!
+    expect(breadcrumbs).toHaveClass('d-none')
+    expect(breadcrumbs.nextElementSibling).toBe(previewTitle)
   })
 
   it("restores github's original layout width", async () => {

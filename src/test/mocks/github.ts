@@ -12,7 +12,18 @@ const treeEntry = (
   type: 'blob' | 'tree' | 'commit',
   mode: number,
   submodule: { gitUrl: string } | null = null,
-) => ({ name, path, type, mode, oid: `${path}-oid`, submodule })
+) => ({
+  name,
+  path,
+  type,
+  mode,
+  oid: `${path}-oid`,
+  submodule,
+  size: type === 'blob' ? 1229 : 0,
+  lineCount: type === 'blob' ? 42 : null,
+  isGenerated: false,
+  language: type === 'blob' ? { name: 'TypeScript', color: '#3178c6' } : null,
+})
 
 export const mockRepoObjects: Record<string, MockObject> = {
   '': {
@@ -103,6 +114,24 @@ export const githubHandlers = [
     },
   ),
 
+  // GET /repos/{owner}/{repo}/git/blobs/{sha}, tree entries use "path-oid"
+  http.get(
+    'https://api.github.com/repos/:owner/:repo/git/blobs/:sha',
+    ({ params }) => {
+      const sha = params.sha as string
+      const object =
+        mockRepoObjects[sha.replace(/-oid$/, '')] ??
+        Object.values(mockRepoObjects).find(({ oid }) => oid === sha)
+      if (object?.__typename !== 'Blob') {
+        return HttpResponse.json({ message: 'Not Found' }, { status: 404 })
+      }
+      return HttpResponse.json({
+        encoding: 'base64',
+        content: btoa(object.text),
+      })
+    },
+  ),
+
   // GET github.com/{owner}/{repo}/tree-commit-info/{ref}/{path}
   http.get(
     'https://github.com/:owner/:repo/tree-commit-info/:ref/*?',
@@ -127,6 +156,114 @@ export const githubHandlers = [
       )
       return HttpResponse.json({ entries: Object.fromEntries(entries) })
     },
+  ),
+
+  // GET github.com/{owner}/{repo}/tree-list/{sha}
+  http.get('https://github.com/:owner/:repo/tree-list/:sha', () =>
+    HttpResponse.json({ paths: ['README.md', 'src/index.ts'] }),
+  ),
+
+  // GET github.com/{owner}/{repo}/blob/{ref}/{path}
+  http.get('https://github.com/:owner/:repo/blob/:ref/*', () =>
+    HttpResponse.json({
+      payload: {
+        codeViewBlobRoute: {
+          symbols: {
+            timed_out: false,
+            not_analyzed: false,
+            symbols: [
+              {
+                name: 'firstSymbol',
+                kind: 'function',
+                extent_start: 0,
+                extent_end: 10,
+                ident_utf16: { start: { line_number: 2 } },
+              },
+              {
+                name: 'lastSymbol',
+                kind: 'function',
+                extent_start: 20,
+                extent_end: 30,
+                ident_utf16: { start: { line_number: 150 } },
+              },
+            ],
+          },
+        },
+      },
+    }),
+  ),
+
+  // GET github.com/{owner}/{repo}/blame/{ref}/{path}
+  http.get('https://github.com/:owner/:repo/blame/:ref/*', () => {
+    const commit = (message: string) => ({
+      message,
+      authorAvatarUrl: null,
+      committerName: 'Test User',
+      committedDate: '2025-01-01T00:00:00.000Z',
+    })
+    return HttpResponse.json({
+      payload: {
+        codeViewBlameRoute: {
+          blame: {
+            ranges: {
+              10: { start: 1, end: 10, commitOid: 'aaa' },
+              202: { start: 11, end: 202, commitOid: 'bbb' },
+            },
+            commits: {
+              aaa: commit('first commit'),
+              bbb: commit('second commit'),
+            },
+          },
+        },
+      },
+    })
+  }),
+
+  // GET github.com/{owner}/{repo}/refs?type={branch|tag}
+  http.get('https://github.com/:owner/:repo/refs', ({ request }) =>
+    HttpResponse.json({
+      refs:
+        new URL(request.url).searchParams.get('type') === 'tag'
+          ? ['v2.0.0-beta.1', 'v1.0.0']
+          : ['main', 'feature/x'],
+    }),
+  ),
+
+  // GET /repos/{owner}/{repo}/compare/{base}...{head}
+  http.get(
+    'https://api.github.com/repos/:owner/:repo/compare/:basehead',
+    ({ params }) =>
+      String(params.basehead).startsWith('missing')
+        ? HttpResponse.json({ message: 'Not Found' }, { status: 404 })
+        : HttpResponse.json({
+            merge_base_commit: { sha: 'base-sha' },
+            files: [
+              {
+                filename: 'src/index.ts',
+                sha: 'file123',
+                status: 'modified',
+                additions: 2,
+                deletions: 1,
+                patch:
+                  '@@ -1,2 +1,3 @@ context\n one\n-two\n+2\n+three\n\\ No newline at end of file',
+              },
+              {
+                filename: 'src/old.ts',
+                sha: 'old-sha',
+                status: 'removed',
+                additions: 0,
+                deletions: 1,
+                patch: '@@ -1 +0,0 @@\n-gone',
+              },
+              {
+                filename: 'lib/deep/gone.ts',
+                sha: 'gone-sha',
+                status: 'removed',
+                additions: 0,
+                deletions: 9_000,
+              },
+            ],
+          }),
   ),
 
   // POST /markdown

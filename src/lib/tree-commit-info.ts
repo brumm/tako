@@ -1,5 +1,5 @@
-import invariant from 'tiny-invariant'
 import type { RepositoryInfo } from '../types'
+import { fetchPageJson } from './github-page-api'
 
 export type CommitInfo = {
   title: string
@@ -15,25 +15,14 @@ type RawCommitInfo = {
   shortMessageHtmlLink: { value: string }
 }
 
-// Undocumented endpoint behind github.com's own file list: latest commit of
-// every entry in a directory in one request, authenticated by session cookie
+// Latest commit of every entry in a directory in one request
 export const fetchTreeCommitInfo = async (
-  { owner, repo, ref }: RepositoryInfo,
+  repository: RepositoryInfo,
   path: string,
 ) => {
-  const segments = [owner, repo, 'tree-commit-info', ...ref.split('/')]
-  if (path) {
-    segments.push(...path.split('/'))
-  }
-  const response = await pageFetch(
-    `https://github.com/${segments.map(encodeURIComponent).join('/')}`,
-    { headers: { Accept: 'application/json' } },
-  )
-  invariant(response.ok, `tree-commit-info ${response.status}: ${path}`)
-
-  const { entries } = (await response.json()) as {
+  const { entries } = await fetchPageJson<{
     entries: Record<string, RawCommitInfo>
-  }
+  }>(repository, 'tree-commit-info', path)
   // GitHub collapses single-child directories into one entry ("docker/worker")
   return Object.fromEntries(
     Object.entries(entries).map(([name, commit]) => [
@@ -42,6 +31,9 @@ export const fetchTreeCommitInfo = async (
     ]),
   )
 }
+
+export const getMessageTitle = (html: string) =>
+  new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 
 const toCommitInfo = ({
   url,
@@ -61,8 +53,3 @@ const toCommitInfo = ({
     url,
   }
 }
-
-// Firefox content scripts only send the page's cookies through content.fetch
-const pageFetch: typeof fetch =
-  (globalThis as { content?: { fetch: typeof fetch } }).content?.fetch ??
-  ((input, init) => fetch(input, init))

@@ -26,11 +26,11 @@ pnpm clean
 - `src/content.tsx` is the content script entry point
 - Runs on `document_start` for all github.com repo pages
 - Two main render paths:
-  1. `renderTokenPrompt()` - if no GitHub token stored
-  2. `renderTako()` - main app with authenticated Octokit client
+  1. `renderTako()` - main app, reads through the API with a token and through github.com's page endpoints without one (or with an invalid one)
+  2. `renderTokenPrompt()` - if the repository can't be read without a token
 - Uses `github-url-detection` to detect repo tree pages via `isRepoTree()`
 - Listens to `turbo:render` events to handle GitHub's SPA navigation
-- `onElementRemoval()` re-initializes if Tako element gets removed
+- `github-page.tsx` puts Tako's container back when GitHub replaces the page while hydrating
 
 ### State Management
 
@@ -44,16 +44,18 @@ pnpm clean
 
 ### Data Fetching
 
-- TanStack Query for all GitHub API calls
+- TanStack Query for all GitHub calls
+- All repository data goes through a `Source` (`src/lib/source.ts`), available as `useTako().source`:
+  - `api-source.ts` - Octokit with the user's personal access token
+  - `page-source.ts` - github.com's undocumented JSON endpoints and raw files, no token. Highlights code with highlight.js (`highlight.ts`, loaded lazily)
 - Two main query configs:
   - `repoContentsQueryConfig` - fetches directory contents, handles submodules detection
   - `mostRecentRepoCommitQueryConfig` - fetches latest commit info
 - Prefetches root contents and latest commit before rendering
-- Uses Octokit REST client with user's personal access token
 
 ### Component Structure
 
-- `Tako.tsx` - root component, provides `TakoContext` with repository info and Octokit client
+- `Tako.tsx` - root component, provides `TakoContext` with repository info and data source
 - `Contents.tsx` - recursively renders directory contents (dirs, files, submodules, symlinks)
 - `Preview.tsx` - renders file preview (text/images), uses GitHub's markdown API for syntax highlighting
 - `Item.tsx` - individual file/folder items with expand/collapse for directories
@@ -66,6 +68,14 @@ pnpm clean
 - Images: uses GitHub's raw URL (`/owner/repo/blob/ref/path?raw=true`)
 - Markdown: renders as HTML via GitHub API, rewrites relative image URLs
 - Line numbers generated client-side for non-markdown text files
+
+### Comparing Refs
+
+- `compareBase` in the store is the ref the page's repository is compared with, `#tako=<path>&compare=<ref>` in the URL
+- `lib/compare.ts` - `Comparison` of changed files, rolled up to directories. The API lists 300 files at most, beyond that and without a token it's parsed from `/compare/a...b.diff`
+- `Contents.tsx` looks up changes for its entries and adds removed files, which render in a `TakoProvider` at the merge base. Never applies inside of submodules (`repository !== pageRepository`)
+- `previewMode: 'diff'` is the default while comparing, `usePreviewMode()` falls back for unchanged files. `DiffPreview.tsx` renders the patch
+- `FuzzyPicker.tsx` is the dialog shared by the finder, ref picker and changed files
 
 ### Repository Detection
 

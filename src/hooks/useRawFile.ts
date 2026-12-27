@@ -1,43 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import invariant from 'tiny-invariant'
 import { useTako } from '../components/Tako'
+import { hasText } from '../lib/file-kind'
 import { PreviewFile } from '../types'
-
-const betterAtob = (string: string) => {
-  try {
-    return decodeURIComponent(
-      atob(string)
-        .split('')
-        .map((c) => `%${`00${c.charCodeAt(0).toString(16)}`.slice(-2)}`)
-        .join(''),
-    )
-  } catch {
-    return ''
-  }
-}
 
 export const useRawFile = (
   { file }: { file: PreviewFile | null },
-  config = {},
+  { enabled = true } = {},
 ) => {
   const tako = useTako()
   return useQuery({
-    queryKey: ['file', file],
-    queryFn: async () => {
+    queryKey: ['file', file?.repository, file?.path, file?.sha],
+    queryFn: () => {
       invariant(file)
-      const blob = await tako.client.repos.getContent({
-        ...file.repository,
-        path: file.path,
-      })
-
-      if (Array.isArray(blob.data) === false && blob.data.type === 'file') {
-        return betterAtob(blob.data.content)
-      } else if (typeof blob.data === 'string') {
-        return blob.data
-      } else {
-        throw new Error('Unknown file content type')
-      }
+      return tako.source.fetchRawFile(file)
     },
-    ...config,
+    enabled: enabled && !!file && hasText(file.path),
   })
 }

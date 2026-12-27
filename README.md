@@ -20,12 +20,18 @@ https://github.com/user-attachments/assets/785d5fe5-487f-4e63-b4c7-21e1490af200
 - Single-child directories auto-collapse for cleaner navigation (enable in settings)
 - Resolves symlinks and highlights broken ones
 - Browse nested submodules as naturally as any directory
+- Find any file with <kbd>f</kbd>
+- Compare with any branch, tag or commit: changed files in the tree, diffs in the preview
+- Inline blame and symbol outline
+- Keyboard navigation: arrows or <kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd>, <kbd>Enter</kbd> and <kbd>Esc</kbd>
+- Shareable links to previewed files, expanded directories are remembered
+- File size and language, optional heatmap of recent changes (enable in settings)
 
 ## Install
 
 Chrome/Firefox WebExtension (Manifest V3)
 
-Requires GitHub personal access token for API access.
+Works on public repositories out of the box. Add a GitHub personal access token for private ones.
 
 ## Development
 
