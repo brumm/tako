@@ -51,7 +51,13 @@ export const useTako = () => {
   return context
 }
 
-export const Tako = ({ path = '' }: { path?: string }) => {
+export const Tako = ({
+  path = '',
+  commitCount,
+}: {
+  path?: string
+  commitCount?: string // known before the latest commit is
+}) => {
   const previewedFile = useTakoStore((state) => state.previewedFile)
   const hasPreviewedFile = !!previewedFile
 
@@ -59,7 +65,7 @@ export const Tako = ({ path = '' }: { path?: string }) => {
     <>
       <QueryClientProvider client={queryClient}>
         <div className="overflow-hidden tako border rounded">
-          <LatestRepoCommit />
+          <LatestRepoCommit commitCount={commitCount} />
           <CompareBar />
 
           <div

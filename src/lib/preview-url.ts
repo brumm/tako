@@ -42,6 +42,8 @@ const createHash = (virtualPath: string | null, compareBase: string | null) =>
 
 export const syncPreviewUrl = (
   resolvePreview: (virtualPath: string) => Promise<PreviewFile | null>,
+  // what the path most likely resolves to, shown in the meantime
+  guessPreview: (virtualPath: string) => PreviewFile | null = () => null,
 ) => {
   const { pathname } = location
   let isActive = true
@@ -71,7 +73,7 @@ export const syncPreviewUrl = (
     )
   })
 
-  const handlePopState = async () => {
+  const restore = async () => {
     const virtualPath = getPreviewPath()
     const base = getCompareBase()
     const { previewedFile, compareBase, onPreviewFile, setCompareBase } =
@@ -92,20 +94,36 @@ export const syncPreviewUrl = (
       return
     }
 
+    const guess = guessPreview(virtualPath)
+    if (guess) {
+      openFile(guess)
+    }
     const file = await resolvePreview(virtualPath).catch(() => null)
     const isCurrent =
       isActive &&
       location.pathname === pathname &&
       getPreviewPath() === virtualPath
-    if (isCurrent && file) {
+    if (!isCurrent) {
+      return
+    }
+    if (!file && guess) {
+      isRestoring = true
+      onPreviewFile(null)
+      isRestoring = false
+    }
+    if (
+      file &&
+      (file.path !== guess?.path || file.repository !== guess.repository)
+    ) {
       openFile(file)
     }
   }
-  window.addEventListener('popstate', handlePopState)
+  window.addEventListener('popstate', restore)
+  restore()
 
   return () => {
     isActive = false
     unsubscribe()
-    window.removeEventListener('popstate', handlePopState)
+    window.removeEventListener('popstate', restore)
   }
 }

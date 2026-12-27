@@ -1,9 +1,10 @@
 import { ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, Root } from 'react-dom/client'
-import invariant from 'tiny-invariant'
 
 import { useTakoStore } from '../store'
 import { waitForElement } from '../waitForElement'
+import { PageTree, readPageTree } from './page-tree'
 
 const SELECTORS = {
   fileTree: '[data-hpc]:has([aria-labelledby=folders-and-files])',
@@ -15,15 +16,50 @@ const SELECTORS = {
     '[class^=prc-PageLayout-Content-] > :has([aria-labelledby=folders-and-files]):not(:has([class^=prc-PageLayout-Content-]))',
 }
 
+// Hides everything in GitHub's file tree but Tako
+const REPLACED_CLASS = 'tako-replaced'
+const replacedStyle = document.createElement('style')
+replacedStyle.textContent = `.${REPLACED_CLASS} > :not(.tako-container) { display: none !important; }`
+
 // Takes the place of GitHub's title while a file is previewed
 export const previewTitle = document.createElement('div')
 
+let stopKeeping = () => {}
 let mounted: {
   root: Root
   container: HTMLElement
   pathname: string
   unsubscribe: () => void
 } | null = null
+
+// Resolves as soon as the parser is through with the file tree, or to null when
+// the page has none that can be read
+export const waitForPageTree = async (
+  getRepository: () => Parameters<typeof readPageTree>[1] | undefined,
+): Promise<PageTree | null> => {
+  const isParsed = (element: Element): boolean =>
+    document.readyState !== 'loading' ||
+    element.nextSibling !== null ||
+    (element.parentElement !== null && isParsed(element.parentElement))
+
+  const fileTree = await new Promise<Element | null>((resolve) => {
+    const check = () => {
+      const element = document.querySelector(SELECTORS.fileTree)
+      if (element ? isParsed(element) : document.readyState !== 'loading') {
+        observer.disconnect()
+        document.removeEventListener('readystatechange', check)
+        resolve(element)
+      }
+    }
+    const observer = new MutationObserver(check)
+    observer.observe(document, { childList: true, subtree: true })
+    document.addEventListener('readystatechange', check)
+    check()
+  })
+
+  const repository = getRepository()
+  return fileTree && repository ? readPageTree(fileTree, repository) : null
+}
 
 export const isTakoMounted = () => {
   if (
@@ -45,31 +81,37 @@ export const mountTako = async (
 
   const fileTree = await waitForElement(SELECTORS.fileTree)
   const container = createContainer()
-  replaceFileTree(fileTree, container)
 
   render(container, children, () => {
     const unsubscribe = useTakoStore.subscribe((state) =>
       setPreviewLayout(state.previewedFile !== null),
     )
-    const stopKeeping = keepAttached(fileTree, container)
     const cleanup = onMount()
     return () => {
-      stopKeeping()
       unsubscribe()
       cleanup()
     }
   })
+  replaceFileTree(fileTree, container)
+  stopKeeping = keepAttached(fileTree, container)
 }
 
+export const rerenderTako = (children: ReactNode) => {
+  mounted?.root.render(children)
+}
+
+// React ignores what follows this comment while hydrating. GitHub would throw
+// away the server-rendered page otherwise, as it doesn't expect the container
+const hydrationBoundary = document.createComment('/$')
+
 const replaceFileTree = (fileTree: Element, container: HTMLElement) => {
-  fileTree.classList.add('d-none')
-  if (fileTree.nextElementSibling !== container) {
-    fileTree.after(container)
+  fileTree.classList.add(REPLACED_CLASS)
+  if (container.parentElement !== fileTree) {
+    fileTree.append(hydrationBoundary, replacedStyle, container)
   }
 }
 
-// GitHub throws away the server-rendered page, and tako with it, when it
-// hydrates after tako mounted. The container keeps its react root, so putting
+// GitHub can still replace the page, and tako with it. The container keeps its react root, so putting
 // it back into the new page keeps all state
 const keepAttached = (fileTree: Element, container: HTMLElement) => {
   const { pathname } = location
@@ -79,9 +121,10 @@ const keepAttached = (fileTree: Element, container: HTMLElement) => {
       return
     }
     if (fileTree.isConnected && container.isConnected) {
-      // GitHub swaps its title when the window is resized
+      // The rest of the page is still loading, or GitHub swapped its title
+      // because the window was resized
       if (useTakoStore.getState().previewedFile !== null) {
-        setPreviewTitle(true)
+        setPreviewLayout(true)
       }
       return
     }
@@ -111,13 +154,16 @@ export const mountTokenPrompt = async (children: ReactNode) => {
 
 export const unmountTako = () => {
   if (mounted) {
+    stopKeeping()
     mounted.unsubscribe()
     mounted.root.unmount()
     mounted.container.remove()
+    hydrationBoundary.remove()
+    replacedStyle.remove()
     mounted = null
   }
 
-  document.querySelector(SELECTORS.fileTree)?.classList.remove('d-none')
+  document.querySelector(SELECTORS.fileTree)?.classList.remove(REPLACED_CLASS)
   setPreviewLayout(false)
   useTakoStore.setState(useTakoStore.getInitialState())
 }
@@ -134,13 +180,14 @@ const render = (
   subscribe = () => () => {},
 ) => {
   const root = createRoot(container)
-  root.render(children)
   mounted = {
     root,
     container,
     pathname: location.pathname,
     unsubscribe: subscribe(),
   }
+  // Nothing may paint between GitHub's tree going away and Tako's showing up
+  flushSync(() => root.render(children))
 }
 
 const setPreviewLayout = (isPreviewing: boolean) => {
@@ -168,10 +215,9 @@ const setWideLayout = (isWideLayoutEnabled: boolean) => {
   )
   const layoutElement = wrapperElement?.parentElement
 
-  if (!isWideLayoutEnabled && !(sideBarElement && layoutElement)) {
+  if (!sideBarElement || !wrapperElement || !layoutElement) {
     return
   }
-  invariant(sideBarElement && wrapperElement && layoutElement)
 
   sideBarElement.classList.toggle('d-none', isWideLayoutEnabled)
   wrapperElement.classList.toggle('tmp-pr-lg-3', isWideLayoutEnabled)

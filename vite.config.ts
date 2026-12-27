@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { crx } from '@crxjs/vite-plugin'
 import zipPack from 'vite-plugin-zip-pack'
+import { classicContentScript } from './classic-content-script'
 import manifest from './src/manifest.json'
 import { version } from './package.json'
 
@@ -18,6 +19,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     crx({ manifest: { ...manifest, version } }),
+    classicContentScript(),
     mode === 'production' &&
       zipPack({
         inDir: 'dist',

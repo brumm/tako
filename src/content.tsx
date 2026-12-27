@@ -2,40 +2,60 @@ import { isRepoTree as detectRepoTree } from 'github-url-detection'
 
 import { Octokit } from '@octokit/rest'
 import browser from 'webextension-polyfill'
-import { Tako, TakoProvider } from './components/Tako'
+import { RepositorySource, Tako, TakoProvider } from './components/Tako'
 import { TokenPrompt } from './components/TokenPrompt'
 import { mostRecentRepoCommitQueryConfig } from './hooks/useMostRecentRepoCommitQuery'
 import { repoContentsQueryConfig } from './hooks/useRepoContentsQuery'
+import { repoPathsQueryConfig } from './hooks/useRepoPathsQuery'
+import { seedSettings } from './hooks/useSetting'
 import {
   isTakoMounted,
   mountTako,
   mountTokenPrompt,
+  rerenderTako,
   unmountTako,
+  waitForPageTree,
 } from './lib/github-page'
 import { createApiSource } from './lib/api-source'
-import { loadExpandedPaths, rememberExpandedPaths } from './lib/expanded-paths'
-import { openFile } from './lib/open-file'
-import { pageSource } from './lib/page-source'
+import { seedContents } from './lib/contents-cache'
 import {
-  getCompareBase,
-  getPreviewPath,
-  syncPreviewUrl,
-} from './lib/preview-url'
-import { getRepository } from './lib/repository'
+  getExpandedPaths,
+  loadRemembered,
+  Remembered,
+  rememberExpandedPaths,
+  restoreContents,
+} from './lib/expanded-paths'
+import { pageSource } from './lib/page-source'
+import type { PageTree } from './lib/page-tree'
+import { getCompareBase, syncPreviewUrl } from './lib/preview-url'
+import { getListedEntries } from './lib/repo-paths'
+import { getRepository, parseLocation } from './lib/repository'
 import {
   resolveRemovedFile,
   resolveVirtualPath,
 } from './lib/resolve-virtual-path'
+import { DEFAULT_SETTINGS } from './lib/settings'
 import type { Source } from './lib/source'
 import { queryClient } from './queryClient'
 import { useTakoStore } from './store'
+import type { RepositoryInfo } from './types'
+
+const preload = () => {
+  const location = parseLocation()
+  return {
+    preferences: loadPreferences(),
+    remembered: location ? loadRemembered(location) : null,
+  }
+}
 
 let startingTako = false
-const startTako = async () => {
-  document.removeEventListener('visibilitychange', startTako)
-
+// Storage is read before anything else, waiting for it later would let GitHub's
+// tree show up
+const startTako = async (preloaded = preload()) => {
   if (document.hidden) {
-    document.addEventListener('visibilitychange', startTako, { once: true })
+    document.addEventListener('visibilitychange', () => startTako(preloaded), {
+      once: true,
+    })
     return
   }
 
@@ -60,41 +80,129 @@ const startTako = async () => {
       return
     }
 
-    const { takoEnabled } = await browser.storage.sync.get('takoEnabled')
+    const { takoEnabled, token } = await preloaded.preferences
     if (takoEnabled === false) {
       return
     }
 
-    const { token } = await browser.storage.sync.get('token')
-    const octokit = token ? new Octokit({ auth: token }) : null
-    const isInvalidToken = octokit !== null && (await isUnauthorized(octokit))
+    const source = token
+      ? createApiSource(new Octokit({ auth: token as string }))
+      : pageSource
 
-    if (octokit && !isInvalidToken) {
-      return await renderTako(await loadTako(createApiSource(octokit)))
+    // Everything else has to be there already, so that Tako can mount before
+    // GitHub's tree is painted
+    const remembered = await preloaded.remembered
+    if (!remembered) {
+      return
+    }
+    const pageTree = await waitForPageTree(parseLocation)
+    if (pageTree) {
+      return await renderPageTree(source, pageTree, remembered)
     }
 
-    const tako = await loadTako(pageSource).catch(() => null)
-    return tako
-      ? await renderTako(tako, { invalidToken: isInvalidToken })
-      : await renderTokenPrompt({ invalidToken: isInvalidToken })
+    // The page has no tree that can be read, so everything has to be fetched
+    let error: { status?: number } | null = null
+    const tako =
+      (await fetchTako(source).catch((reason) => {
+        error = reason
+        return null
+      })) ?? (token ? await fetchTako(pageSource).catch(() => null) : null)
+    const invalidToken = isUnauthorized(error)
+    if (tako) {
+      return await renderTako(tako, remembered, { invalidToken })
+    }
+    if (!token || invalidToken) {
+      await renderTokenPrompt({ invalidToken })
+    }
   } finally {
     startingTako = false
   }
 }
 
-const isUnauthorized = async (octokit: Octokit) => {
-  try {
-    await octokit.users.getAuthenticated()
-    return false
-  } catch (error) {
-    return error.status === 401
-  }
+type TakoOptions = {
+  source: Source
+  repository: RepositoryInfo
+  path: string
+  commitCount?: string
 }
 
-const loadTako = async (source: Source) => {
+const isUnauthorized = (error: { status?: number } | null) =>
+  error?.status === 401
+
+const loadPreferences = async () => {
+  const preferences = await browser.storage.sync.get([
+    'takoEnabled',
+    'token',
+    ...Object.keys(DEFAULT_SETTINGS),
+  ])
+  seedSettings(queryClient, preferences)
+  return preferences
+}
+
+// Shows what GitHub has already rendered right away. The source fills in what
+// the page doesn't know
+const renderPageTree = async (
+  source: Source,
+  { repository, path, entries, isComplete, commitCount }: PageTree,
+  remembered: Remembered,
+) => {
+  const query = repoContentsQueryConfig({ source, repository }, path)
+  if (isComplete && !source.hasFileMetadata) {
+    queryClient.setQueryData(query.queryKey, entries)
+  } else {
+    seedContents({ source, repository }, path, entries)
+  }
+
+  const options = { source, repository, path, commitCount }
+  const contents = queryClient.fetchQuery({ ...query, retry: false })
+  contents.catch(() => {})
+  const mounting = renderTako(options, remembered)
+
+  if (source !== pageSource) {
+    contents.catch(async (error) => {
+      await mounting
+      if (isTakoMounted()) {
+        // The token is invalid or has no access to this repository
+        rerenderTako(
+          createTako(
+            { ...options, source: pageSource },
+            { invalidToken: isUnauthorized(error) },
+          ),
+        )
+        queryClient.invalidateQueries()
+      }
+    })
+  }
+  await mounting
+}
+
+const fetchTako = async (source: Source): Promise<TakoOptions> => {
   const { repository, path } = await getRepository(source)
+  await queryClient.fetchQuery(
+    repoContentsQueryConfig({ source, repository }, path),
+  )
+  return { source, repository, path }
+}
+
+const createTako = (
+  { source, repository, path, commitCount }: TakoOptions,
+  { invalidToken = false } = {},
+) => (
+  <TakoProvider source={source} repository={repository}>
+    {invalidToken && <TokenPrompt invalidToken />}
+    <Tako path={path} commitCount={commitCount} />
+  </TakoProvider>
+)
+
+const renderTako = async (
+  options: TakoOptions,
+  remembered: Remembered,
+  { invalidToken = false } = {},
+) => {
+  const { source, repository, path } = options
+  const tako = { source, repository }
+
   const resolvePreview = async (virtualPath: string) => {
-    const tako = { source, repository }
     const compareBase = getCompareBase()
     const removedFile =
       compareBase === null
@@ -104,67 +212,69 @@ const loadTako = async (source: Source) => {
           )
     return removedFile ?? resolveVirtualPath(tako, virtualPath, path)
   }
-  const previewPath = getPreviewPath()
 
-  const [expandedPaths, previewedFile] = await Promise.all([
-    loadExpandedPaths(repository),
-    previewPath ? resolvePreview(previewPath).catch(() => null) : null,
-    queryClient.fetchQuery(
-      repoContentsQueryConfig({ source, repository }, path),
-    ),
-    queryClient.prefetchQuery(
-      mostRecentRepoCommitQueryConfig({ source, repository }),
-    ),
-  ])
-
-  return {
-    source,
-    repository,
-    path,
-    expandedPaths,
-    previewedFile,
-    resolvePreview,
+  // Paths through symlinks and submodules lead elsewhere, but few do
+  const guessPreview = (virtualPath: string) => {
+    const rootEntries = queryClient.getQueryData(
+      repoContentsQueryConfig(tako, path).queryKey,
+    )
+    const isInRoot = rootEntries?.some(
+      (entry) =>
+        (entry.kind === 'file' && entry.path === virtualPath) ||
+        (entry.kind === 'dir' && virtualPath.startsWith(`${entry.path}/`)),
+    )
+    return isInRoot && getCompareBase() === null
+      ? { path: virtualPath, repository, virtualPath }
+      : null
   }
-}
 
-const renderTako = async (
-  {
-    source,
-    repository,
-    path,
-    expandedPaths,
-    previewedFile,
-    resolvePreview,
-  }: Awaited<ReturnType<typeof loadTako>>,
-  { invalidToken = false } = {},
-) => {
-  await mountTako(
-    <TakoProvider source={source} repository={repository}>
-      {invalidToken && <TokenPrompt invalidToken />}
-      <Tako path={path} />
-    </TakoProvider>,
-    () => {
-      useTakoStore.setState({
-        expandedPaths: new Set(expandedPaths),
-        compareBase: getCompareBase(),
-      })
-      const stopRemembering = rememberExpandedPaths(repository)
-      const stopSyncing = syncPreviewUrl(resolvePreview)
-      if (previewedFile) {
-        openFile(previewedFile)
-      }
-      return () => {
-        stopRemembering()
-        stopSyncing()
-      }
-    },
-  )
+  queryClient.prefetchQuery(mostRecentRepoCommitQueryConfig(tako))
+  restoreContents(tako, remembered, path)
+
+  await mountTako(createTako(options, { invalidToken }), () => {
+    useTakoStore.setState({
+      expandedPaths: new Set(getExpandedPaths(remembered, repository)),
+      compareBase: getCompareBase(),
+    })
+    const stopRemembering = rememberExpandedPaths(repository)
+    const stopSyncing = syncPreviewUrl(resolvePreview, guessPreview)
+    return () => {
+      stopRemembering()
+      stopSyncing()
+    }
+  })
+
+  warmUp(tako)
 
   browser.runtime.sendMessage({
     action: 'updateActionState',
     enabled: true,
   })
 }
+
+// Loads what the next interactions need. Knowing every file in the repository
+// makes directories open without waiting, and the finder too
+const warmUp = async (tako: RepositorySource) => {
+  if (isSavingData()) {
+    return
+  }
+  const commit = await queryClient
+    .fetchQuery(mostRecentRepoCommitQueryConfig(tako))
+    .catch(() => null)
+
+  requestIdleCallback(async () => {
+    if (commit) {
+      const list = await queryClient
+        .fetchQuery(repoPathsQueryConfig(tako, commit.sha))
+        .catch(() => null)
+      requestIdleCallback(() => list && getListedEntries(list.paths, ''))
+    }
+  })
+}
+
+const isSavingData = () =>
+  (navigator as { connection?: { saveData?: boolean } }).connection
+    ?.saveData === true
 
 const renderTokenPrompt = async ({ invalidToken = false } = {}) => {
   await mountTokenPrompt(<TokenPrompt invalidToken={invalidToken} />)
@@ -175,8 +285,10 @@ const renderTokenPrompt = async ({ invalidToken = false } = {}) => {
   })
 }
 
-document.addEventListener('DOMContentLoaded', startTako)
-document.addEventListener('turbo:render', startTako)
+document.addEventListener('DOMContentLoaded', () => startTako())
+document.addEventListener('turbo:render', () => startTako())
+// GitHub's own router, between pages of the same repository
+document.addEventListener('soft-nav:react-done', () => startTako())
 
 startTako()
 

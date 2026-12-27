@@ -30,7 +30,11 @@ pnpm clean
   2. `renderTokenPrompt()` - if the repository can't be read without a token
 - Uses `github-url-detection` to detect repo tree pages via `isRepoTree()`
 - Listens to `turbo:render` events to handle GitHub's SPA navigation
-- `github-page.tsx` puts Tako's container back when GitHub replaces the page while hydrating
+- Tako mounts before GitHub's tree is painted. Whatever gets in the way of that is visible to users:
+  - `page-tree.ts` reads the directory from GitHub's rendered table, the requests for it only fill in the rest. Without a readable table everything is fetched first (`fetchTako()`)
+  - `classic-content-script.ts` makes the build emit one classic script, module imports start after the first paint
+  - preferences and remembered directories are read before the table arrives
+- `github-page.tsx` puts the container inside of GitHub's file tree behind a comment that hides it from React's hydration, and puts it back when GitHub replaces the page
 
 ### State Management
 
@@ -47,24 +51,28 @@ pnpm clean
 - TanStack Query for all GitHub calls
 - All repository data goes through a `Source` (`src/lib/source.ts`), available as `useTako().source`:
   - `api-source.ts` - Octokit with the user's personal access token
-  - `page-source.ts` - github.com's undocumented JSON endpoints and raw files, no token. Highlights code with highlight.js (`highlight.ts`, loaded lazily)
+  - `page-source.ts` - github.com's undocumented JSON endpoints and raw files, no token
 - Two main query configs:
   - `repoContentsQueryConfig` - fetches directory contents, handles submodules detection
   - `mostRecentRepoCommitQueryConfig` - fetches latest commit info
-- Prefetches root contents and latest commit before rendering
+- Contents that may be outdated or incomplete (`seedContents()`) show until the source has answered
+- `warmUp()` in `content.tsx` loads the repository's file list after mounting, `peekContents()` uses it to open directories without waiting
+- Rows prefetch when the cursor enters them, `prefetchPreview()` and directory contents
+- `cdn-file.ts` - files of public repositories come from raw.githubusercontent.com by commit, the source is the fallback
+- `api-source.ts` batches directories requested at the same time into one query
 
 ### Component Structure
 
 - `Tako.tsx` - root component, provides `TakoContext` with repository info and data source
 - `Contents.tsx` - recursively renders directory contents (dirs, files, submodules, symlinks)
-- `Preview.tsx` - renders file preview (text/images), uses GitHub's markdown API for syntax highlighting
+- `Preview.tsx` - renders file preview (text/images), colors code with GitHub's own highlighting
 - `Item.tsx` - individual file/folder items with expand/collapse for directories
 - Submodules get their own nested `TakoProvider` with separate repository context
 
 ### Preview System
 
 - `Preview.tsx` determines file type: text/image/unknown
-- Text files: fetches blob via `git.getBlob`, renders with GitHub markdown API for syntax highlighting
+- Text files: fetches blob via `git.getBlob`, colors come from the data in GitHub's file page (`page-highlight.ts`), loaded alongside the text. The markdown API is the fallback with a token, code stays plain without one
 - Images: uses GitHub's raw URL (`/owner/repo/blob/ref/path?raw=true`)
 - Markdown: renders as HTML via GitHub API, rewrites relative image URLs
 - Line numbers generated client-side for non-markdown text files

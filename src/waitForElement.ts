@@ -1,33 +1,19 @@
 export const waitForElement = (selector: string, timeout = 2_000) =>
   new Promise<HTMLElement>((resolve, reject) => {
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        for (const addedNode of mutation.addedNodes.values()) {
-          const element = addedNode as HTMLElement
-          if (
-            typeof element.matches === 'function' &&
-            element.matches(selector)
-          ) {
-            resolve(element)
-            observer.disconnect()
-            clearTimeout(timerId)
-          }
-        }
+    const check = () => {
+      const element = document.querySelector<HTMLElement>(selector)
+      if (element) {
+        observer.disconnect()
+        clearTimeout(timerId)
+        resolve(element)
       }
-    })
-
-    const element = document.querySelector<HTMLElement>(selector)
-    if (element != null) {
-      resolve(element)
     }
 
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-    })
-
+    const observer = new MutationObserver(check)
     const timerId = setTimeout(() => {
-      reject(new Error('Not found element match the selector:' + selector))
       observer.disconnect()
+      reject(new Error('Not found element match the selector:' + selector))
     }, timeout)
+    observer.observe(document, { childList: true, subtree: true })
+    check()
   })

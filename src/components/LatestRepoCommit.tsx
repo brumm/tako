@@ -5,20 +5,16 @@ import { Finder } from './Finder'
 import { HistoryIcon } from './icons'
 import { useTako } from './Tako'
 
-export const LatestRepoCommit = () => {
+export const LatestRepoCommit = ({ commitCount }: { commitCount?: string }) => {
   const { repository } = useTako()
   const mostRecentCommitQuery = useMostRecentRepoCommitQuery()
   const mostRecentRepoCommit = mostRecentCommitQuery.data
 
-  if (mostRecentCommitQuery.isLoading || !mostRecentRepoCommit) {
+  if (!mostRecentCommitQuery.isPending && !mostRecentRepoCommit) {
     return null
   }
 
-  const commitUrl = `/${repository.owner}/${repository.repo}/commit/${mostRecentRepoCommit.sha}`
   const commitsUrl = `/${repository.owner}/${repository.repo}/commits/${repository.ref}/`
-  const authorUrl = mostRecentRepoCommit.author
-    ? `/${mostRecentRepoCommit.author.login}`
-    : null
 
   return (
     <div
@@ -30,9 +26,12 @@ export const LatestRepoCommit = () => {
     >
       <CollapseAllButton />
       <div className="d-flex flex-items-center gap-2 flex-auto min-width-0">
-        {mostRecentRepoCommit.author && authorUrl && (
+        {mostRecentRepoCommit?.author && (
           <>
-            <a href={authorUrl} className="d-flex flex-shrink-0">
+            <a
+              href={`/${mostRecentRepoCommit.author.login}`}
+              className="d-flex flex-shrink-0"
+            >
               <img
                 className="avatar circle"
                 alt={mostRecentRepoCommit.author.login}
@@ -49,20 +48,25 @@ export const LatestRepoCommit = () => {
             </a>
           </>
         )}
-        <span className="Truncate d-none d-sm-flex">
-          <a href={commitUrl} className="Truncate-text Link--secondary">
-            {mostRecentRepoCommit.title}
-          </a>
-        </span>
+        {mostRecentRepoCommit && (
+          <span className="Truncate d-none d-sm-flex">
+            <a
+              href={`/${repository.owner}/${repository.repo}/commit/${mostRecentRepoCommit.sha}`}
+              className="Truncate-text Link--secondary"
+            >
+              {mostRecentRepoCommit.title}
+            </a>
+          </span>
+        )}
       </div>
-      <Finder sha={mostRecentRepoCommit.sha} />
+      <Finder sha={mostRecentRepoCommit?.sha} />
       <CompareButton />
       <a
         href={commitsUrl}
         className="d-none d-lg-flex flex-items-center gap-1 flex-shrink-0 Link--primary text-bold no-wrap"
       >
         <HistoryIcon />
-        {mostRecentRepoCommit.totalCommitCount} Commits
+        {mostRecentRepoCommit?.totalCommitCount ?? commitCount} Commits
       </a>
     </div>
   )

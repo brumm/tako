@@ -62,15 +62,21 @@ export const resolveRepository = async (
   }
 }
 
-export const getRepository = (source: Source) => {
+export const parseLocation = () => {
   const info = utils.getRepositoryInfo()
-  invariant(info)
-  const { owner, name: repo, path } = info
-  return source.resolveRepository(
-    owner,
-    repo,
-    path?.startsWith('tree/')
-      ? decodeURIComponent(path.replace('tree/', ''))
-      : undefined,
+  return (
+    info && {
+      owner: info.owner,
+      repo: info.name,
+      refAndPath: info.path?.startsWith('tree/')
+        ? decodeURIComponent(info.path.replace('tree/', ''))
+        : undefined,
+    }
   )
+}
+
+export const getRepository = (source: Source) => {
+  const info = parseLocation()
+  invariant(info)
+  return source.resolveRepository(info.owner, info.repo, info.refAndPath)
 }

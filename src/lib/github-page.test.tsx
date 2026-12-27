@@ -7,6 +7,7 @@ import {
   mountTokenPrompt,
   previewTitle,
   unmountTako,
+  waitForPageTree,
 } from './github-page'
 
 const githubRepoTreeMarkup = `
@@ -50,8 +51,8 @@ describe('github page', () => {
     await act(() => mountTako(<div className="tako">tako</div>))
 
     expect(isTakoMounted()).toBe(true)
-    expect(getFileTree()).toHaveClass('d-none')
-    expect(getFileTree().nextElementSibling).toHaveClass('tako-container')
+    expect(getFileTree()).toHaveClass('tako-replaced')
+    expect(getFileTree().lastElementChild).toHaveClass('tako-container')
     expect(document.querySelector('.tako')).toHaveTextContent('tako')
   })
 
@@ -68,13 +69,36 @@ describe('github page', () => {
     const container = document.querySelector('.tako-container')
 
     document.body.innerHTML = githubRepoTreeMarkup
-    await waitFor(() =>
-      expect(getFileTree().nextElementSibling).toBe(container),
-    )
+    await waitFor(() => expect(getFileTree().lastElementChild).toBe(container))
     expect(isTakoMounted()).toBe(true)
-    expect(getFileTree()).toHaveClass('d-none')
+    expect(getFileTree()).toHaveClass('tako-replaced')
     expect(getSidebar()).toHaveClass('d-none')
     expect(useTakoStore.getState().previewedFile).not.toBeNull()
+  })
+
+  it('is out of sight for react while github hydrates', async () => {
+    await act(() => mountTako(<div className="tako" />))
+    const boundary = getFileTree().querySelector('table')!.nextElementSibling!
+      .previousSibling as Comment
+    expect(boundary.nodeType).toBe(Node.COMMENT_NODE)
+    expect(boundary.data).toBe('/$')
+  })
+
+  it("waits for github's tree", async () => {
+    document.body.innerHTML = ''
+    const repository = { owner: 'brumm', repo: 'tako' }
+    expect(await waitForPageTree(() => repository)).toBeNull()
+
+    document.body.innerHTML = githubRepoTreeMarkup.replace(
+      '</table>',
+      `<tbody><tr id="folder-row-0"><td>
+        <a aria-label="src, (Directory)" href="/brumm/tako/tree/main/src"></a>
+      </td></tr></tbody></table>`,
+    )
+    expect(await waitForPageTree(() => repository)).toMatchObject({
+      repository: { ...repository, ref: 'main' },
+      path: '',
+    })
   })
 
   it('stays gone after unmounting', async () => {
@@ -150,7 +174,7 @@ describe('github page', () => {
 
     expect(isTakoMounted()).toBe(false)
     expect(document.querySelector('.tako-container')).toBeNull()
-    expect(getFileTree()).not.toHaveClass('d-none')
+    expect(getFileTree()).not.toHaveClass('tako-replaced')
     expect(getSidebar()).not.toHaveClass('d-none')
     expect(getLayout().dataset.width).toBe('large')
     expect(useTakoStore.getState().previewedFile).toBeNull()

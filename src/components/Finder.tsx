@@ -14,14 +14,14 @@ import { useTako } from './Tako'
 
 const NO_PATHS: string[] = []
 
-export const Finder = ({ sha }: { sha: string }) => {
+export const Finder = ({ sha }: { sha?: string }) => {
   const tako = useTako()
   const queryClient = useQueryClient()
   const isOpen = useTakoStore((state) => state.isFinderOpen)
   const setFinderOpen = useTakoStore((state) => state.setFinderOpen)
 
   const prefetch = () =>
-    queryClient.prefetchQuery(repoPathsQueryConfig(tako, sha))
+    sha && queryClient.prefetchQuery(repoPathsQueryConfig(tako, sha))
 
   useHotkeys(
     {
@@ -54,10 +54,10 @@ export const Finder = ({ sha }: { sha: string }) => {
   )
 }
 
-const FinderDialog = ({ sha }: { sha: string }) => {
+const FinderDialog = ({ sha }: { sha?: string }) => {
   const { repository } = useTako()
   const setFinderOpen = useTakoStore((state) => state.setFinderOpen)
-  const pathsQuery = useRepoPathsQuery(sha)
+  const pathsQuery = useRepoPathsQuery(sha ?? '', { enabled: !!sha })
 
   return (
     <FuzzyPicker
@@ -66,7 +66,7 @@ const FinderDialog = ({ sha }: { sha: string }) => {
       noun="files"
       isPath
       items={pathsQuery.data?.paths ?? NO_PATHS}
-      isLoading={pathsQuery.isLoading}
+      isLoading={pathsQuery.isPending}
       message={
         pathsQuery.isError
           ? 'Could not load the file list'

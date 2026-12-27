@@ -54,8 +54,18 @@ Object.defineProperty(globalThis, 'localStorage', {
         },
       },
       local: {
-        get: async (key: string) =>
-          localStorage.has(key) ? { [key]: localStorage.get(key) } : {},
+        get: async (keys: string | string[]) =>
+          Object.fromEntries(
+            [keys]
+              .flat()
+              .filter((key) => localStorage.has(key))
+              .map((key) => [key, localStorage.get(key)]),
+          ),
+        remove: async (keys: string | string[]) => {
+          for (const key of [keys].flat()) {
+            localStorage.delete(key)
+          }
+        },
         set: async (items: Record<string, any>) => {
           for (const [key, value] of Object.entries(items)) {
             localStorage.set(key, value)

@@ -83,6 +83,20 @@ describe('preview url', () => {
     expect(pushState).not.toHaveBeenCalled()
   })
 
+  it('shows a guess until the path has resolved', async () => {
+    stopSyncing()
+    stopSyncing = syncPreviewUrl(resolve, file)
+
+    navigate('/brumm/tako#tako=src/a.ts')
+    expect(getPreviewedPath()).toBe('src/a.ts')
+
+    const pushState = vi.spyOn(history, 'pushState')
+    navigate('/brumm/tako#tako=missing.md')
+    expect(getPreviewedPath()).toBe('missing.md')
+    await vi.waitFor(() => expect(getPreviewedPath()).toBeUndefined())
+    expect(pushState).not.toHaveBeenCalled()
+  })
+
   it('drops a file that resolves after navigating on', async () => {
     navigate('/brumm/tako#tako=src/a.ts')
     navigate('/brumm/tako#tako=src/b.ts')
