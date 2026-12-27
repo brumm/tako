@@ -11,7 +11,7 @@ export type PreviewFile = HoverFile & {
   size?: number
 }
 
-export type PreviewMode = 'rendered' | 'source'
+export type PreviewMode = 'rendered' | 'source' | 'diff'
 
 export type RepositoryInfo = {
   owner: string

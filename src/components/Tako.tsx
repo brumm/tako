@@ -7,14 +7,19 @@ import { createContext, useContext, useMemo } from 'react'
 import { queryClient } from '../queryClient'
 import { useTakoStore } from '../store'
 import { RepositoryInfo } from '../types'
+import { CompareBar } from './CompareBar'
 import { Contents } from './Contents'
 import { LatestRepoCommit } from './LatestRepoCommit'
 import { Preview } from './Preview'
 import { TreeGrid } from './TreeGrid'
 
-export type TakoContextProps = {
+export type TakoSource = {
   repository: RepositoryInfo
   client: Octokit
+}
+
+export type TakoContextProps = TakoSource & {
+  pageRepository: RepositoryInfo // differs from repository in submodules
 }
 
 const TakoContext = createContext<TakoContextProps>({} as TakoContextProps)
@@ -30,10 +35,11 @@ export const TakoProvider = ({
 }) => {
   const tako = useTako()
   const client = optionalClient || tako.client
+  const pageRepository = tako.pageRepository ?? repository
 
   const contextValue = useMemo(
-    () => ({ repository, client }),
-    [repository, client],
+    () => ({ repository, pageRepository, client }),
+    [repository, pageRepository, client],
   )
   return (
     <TakoContext.Provider value={contextValue}>{children}</TakoContext.Provider>
@@ -54,6 +60,7 @@ export const Tako = ({ path = '' }: { path?: string }) => {
       <QueryClientProvider client={queryClient}>
         <div className="overflow-hidden tako border rounded">
           <LatestRepoCommit />
+          <CompareBar />
 
           <div
             className="d-flex position-relative"

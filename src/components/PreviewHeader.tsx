@@ -1,4 +1,5 @@
 import { JSX, ReactNode, useState } from 'react'
+import { usePreviewMode } from '../hooks/useComparison'
 import { usePreview } from '../hooks/usePreview'
 import { useRawFile } from '../hooks/useRawFile'
 import { hasText } from '../lib/file-kind'
@@ -24,7 +25,8 @@ export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
   const isBlameVisible = useTakoStore((state) => state.isBlameVisible)
   const setBlameVisible = useTakoStore((state) => state.setBlameVisible)
-  const previewMode = useTakoStore((state) => state.previewMode)
+  const previewMode = usePreviewMode(file)
+  const isDiff = previewMode === 'diff'
   const setPreviewMode = useTakoStore((state) => state.setPreviewMode)
   const preview = usePreview(file, previewMode)
   const { data: text } = useRawFile({ file }, { enabled: false })
@@ -32,7 +34,7 @@ export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
   const canBlame =
     hasText(file.path) && ['code', 'markdown', 'image'].includes(preview.kind)
   // blame belongs to lines, which rendered files don't have
-  const isBlameShown = isBlameVisible && preview.kind === 'code'
+  const isBlameShown = isBlameVisible && preview.kind === 'code' && !isDiff
 
   return (
     <div className="d-flex flex-items-center gap-2 px-3 py-2 border-bottom flex-shrink-0">
@@ -48,7 +50,7 @@ export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
       </div>
       <PreviewModeToggle file={file} />
       <div className="d-flex flex-items-center flex-shrink-0">
-        {(preview.kind === 'code' || preview.kind === 'markdown') && (
+        {!isDiff && ['code', 'markdown'].includes(preview.kind) && (
           <OutlineButton path={file.path} />
         )}
         {canBlame && (

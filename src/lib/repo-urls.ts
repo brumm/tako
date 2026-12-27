@@ -20,3 +20,8 @@ export const editUrl = (repository: RepositoryInfo, path: string) =>
   /^[0-9a-f]{40}$/.test(repository.ref)
     ? null
     : fileUrl('edit')(repository, path)
+
+export const compareUrl = (
+  { owner, repo, ref }: RepositoryInfo,
+  base: string,
+) => `/${owner}/${repo}/compare/${encodePath(base)}...${encodePath(ref)}`

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTakoStore } from '../store'
-import { getPreviewPath, syncPreviewUrl } from './preview-url'
+import { getCompareBase, getPreviewPath, syncPreviewUrl } from './preview-url'
 
 const file = (path: string) => ({
   path,
@@ -54,6 +54,32 @@ describe('preview url', () => {
 
     navigate('/brumm/tako')
     expect(getPreviewedPath()).toBeUndefined()
+    expect(pushState).not.toHaveBeenCalled()
+  })
+
+  it('keeps the compared ref next to the previewed file', async () => {
+    const { setCompareBase } = useTakoStore.getState()
+    setCompareBase('release/1&2')
+    expect(location.hash).toBe('#tako=&compare=release/1%262')
+    expect(getPreviewPath()).toBeNull()
+
+    onPreviewFile(file('a&compare=b.ts'))
+    expect(getPreviewPath()).toBe('a&compare=b.ts')
+    expect(getCompareBase()).toBe('release/1&2')
+
+    const pushState = vi.spyOn(history, 'pushState')
+    navigate('/brumm/tako#tako=src/a.ts&compare=v1')
+    await vi.waitFor(() => expect(getPreviewedPath()).toBe('src/a.ts'))
+    expect(useTakoStore.getState()).toMatchObject({
+      compareBase: 'v1',
+      previewMode: 'diff',
+    })
+
+    navigate('/brumm/tako')
+    expect(useTakoStore.getState()).toMatchObject({
+      compareBase: null,
+      previewedFile: null,
+    })
     expect(pushState).not.toHaveBeenCalled()
   })
 

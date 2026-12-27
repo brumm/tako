@@ -14,9 +14,16 @@ import {
 } from './lib/github-page'
 import { loadExpandedPaths, rememberExpandedPaths } from './lib/expanded-paths'
 import { openFile } from './lib/open-file'
-import { getPreviewPath, syncPreviewUrl } from './lib/preview-url'
+import {
+  getCompareBase,
+  getPreviewPath,
+  syncPreviewUrl,
+} from './lib/preview-url'
 import { getRepository } from './lib/repository'
-import { resolveVirtualPath } from './lib/resolve-virtual-path'
+import {
+  resolveRemovedFile,
+  resolveVirtualPath,
+} from './lib/resolve-virtual-path'
 import { queryClient } from './queryClient'
 import { useTakoStore } from './store'
 
@@ -78,9 +85,19 @@ const startTako = async () => {
 
 const renderTako = async (octokit: Octokit) => {
   const { repository, path } = await getRepository(octokit)
-  const resolvePreview = (virtualPath: string) =>
-    resolveVirtualPath({ client: octokit, repository }, virtualPath, path)
+  const resolvePreview = async (virtualPath: string) => {
+    const tako = { client: octokit, repository }
+    const compareBase = getCompareBase()
+    const removedFile =
+      compareBase === null
+        ? null
+        : await resolveRemovedFile(tako, virtualPath, compareBase).catch(
+            () => null,
+          )
+    return removedFile ?? resolveVirtualPath(tako, virtualPath, path)
+  }
   const previewPath = getPreviewPath()
+  const compareBase = getCompareBase()
 
   const [expandedPaths, previewedFile] = await Promise.all([
     loadExpandedPaths(repository),
@@ -98,7 +115,10 @@ const renderTako = async (octokit: Octokit) => {
       <Tako path={path} />
     </TakoProvider>,
     () => {
-      useTakoStore.setState({ expandedPaths: new Set(expandedPaths) })
+      useTakoStore.setState({
+        expandedPaths: new Set(expandedPaths),
+        compareBase,
+      })
       const stopRemembering = rememberExpandedPaths(repository)
       const stopSyncing = syncPreviewUrl(resolvePreview)
       if (previewedFile) {

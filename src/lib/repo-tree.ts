@@ -89,11 +89,7 @@ export const fetchTreeEntries = async (
 
   return entries
     .map((entry) => toTreeEntry(repository, entry))
-    .sort(
-      (a, b) =>
-        SORT_ORDER.indexOf(a.kind) - SORT_ORDER.indexOf(b.kind) ||
-        a.name.localeCompare(b.name),
-    )
+    .sort(compareTreeEntries)
 }
 
 export const resolveSymlink = async (
@@ -149,6 +145,10 @@ const fetchObject = async <T>(
   )
   return response.repository.object
 }
+
+export const compareTreeEntries = (a: TreeEntry, b: TreeEntry) =>
+  SORT_ORDER.indexOf(a.kind) - SORT_ORDER.indexOf(b.kind) ||
+  a.name.localeCompare(b.name)
 
 const toTreeEntry = (
   repository: RepositoryInfo,

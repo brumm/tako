@@ -1,8 +1,10 @@
+import { useComparison } from '../hooks/useComparison'
 import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
 import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
+import { compareTreeEntries } from '../lib/repo-tree'
 import { useTakoStore } from '../store'
 import { SymlinkItem, TreeItem } from './Item'
-import { TakoProvider } from './Tako'
+import { TakoProvider, useTako } from './Tako'
 
 type Props = {
   path?: string
@@ -11,68 +13,114 @@ type Props = {
 }
 
 export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
-  const query = useRepoContentsQuery(path)
+  const { repository, pageRepository } = useTako()
   const hasPreviewedFile = useTakoStore((state) => state.previewedFile !== null)
-  const commitInfoQuery = useTreeCommitInfo(path, {
-    enabled: !hasPreviewedFile,
-  })
+  const isOnlyChangesVisible = useTakoStore(
+    (state) => state.isOnlyChangesVisible,
+  )
 
-  if (!query.data) {
+  // Removed directories only exist in the comparison, submodules never do
+  const comparisonQuery = useComparison()
+  const isRemoved = repository === comparisonQuery.data?.baseRepository
+  const comparison =
+    isRemoved || repository === pageRepository
+      ? comparisonQuery.data
+      : undefined
+
+  const query = useRepoContentsQuery(path, { enabled: !isRemoved })
+  const commitInfoQuery = useTreeCommitInfo(path, {
+    enabled: !hasPreviewedFile && !isRemoved,
+  })
+  const entries = isRemoved ? [] : query.data
+
+  if (!entries) {
     return null
   }
 
+  const names = new Set(entries.map(({ name }) => name))
+  const removedEntries = (comparison?.removedEntries.get(path) ?? []).filter(
+    ({ name }) => !names.has(name),
+  )
+  const getChange = (path: string) =>
+    comparison?.files.get(path) ?? comparison?.directories.get(path)
+
   return (
     <>
-      {query.data.map((entry) => {
-        const itemVirtualPath = virtualPath
-          ? `${virtualPath}/${entry.name}`
-          : entry.name
-        const commit = commitInfoQuery.data?.[entry.name]
+      {[...entries, ...removedEntries]
+        .sort(compareTreeEntries)
+        .filter(
+          (entry) =>
+            !isOnlyChangesVisible || !comparison || getChange(entry.path),
+        )
+        .map((entry) => {
+          const itemVirtualPath = virtualPath
+            ? `${virtualPath}/${entry.name}`
+            : entry.name
+          const commit = commitInfoQuery.data?.[entry.name]
+          const change = getChange(entry.path)
 
-        switch (entry.kind) {
-          case 'dir':
-          case 'file': {
-            return (
-              <TreeItem
-                key={itemVirtualPath}
-                level={level}
-                name={entry.name}
-                virtualPath={itemVirtualPath}
-                target={entry}
-                commit={commit}
-              />
-            )
-          }
-
-          case 'submodule': {
-            return (
-              <TakoProvider key={itemVirtualPath} repository={entry.repository}>
+          switch (entry.kind) {
+            case 'dir':
+            case 'file': {
+              const isRemovedEntry = removedEntries.includes(entry)
+              const item = (
                 <TreeItem
+                  key={itemVirtualPath}
                   level={level}
-                  name={`${entry.name} @ ${entry.repository.ref.slice(0, 7)}`}
+                  name={entry.name}
                   virtualPath={itemVirtualPath}
-                  target={{ kind: 'dir', path: '' }}
-                  variant="submodule"
+                  target={entry}
                   commit={commit}
+                  change={change}
+                  isRemoved={isRemovedEntry}
                 />
-              </TakoProvider>
-            )
-          }
+              )
+              return isRemovedEntry ? (
+                <TakoProvider
+                  key={itemVirtualPath}
+                  repository={comparison!.baseRepository}
+                >
+                  {item}
+                </TakoProvider>
+              ) : (
+                item
+              )
+            }
 
-          case 'symlink': {
-            return (
-              <SymlinkItem
-                key={itemVirtualPath}
-                level={level}
-                name={entry.name}
-                path={entry.path}
-                virtualPath={itemVirtualPath}
-                commit={commit}
-              />
-            )
+            case 'submodule': {
+              return (
+                <TakoProvider
+                  key={itemVirtualPath}
+                  repository={entry.repository}
+                >
+                  <TreeItem
+                    level={level}
+                    name={`${entry.name} @ ${entry.repository.ref.slice(0, 7)}`}
+                    virtualPath={itemVirtualPath}
+                    target={{ kind: 'dir', path: '' }}
+                    variant="submodule"
+                    commit={commit}
+                    change={change}
+                  />
+                </TakoProvider>
+              )
+            }
+
+            case 'symlink': {
+              return (
+                <SymlinkItem
+                  key={itemVirtualPath}
+                  level={level}
+                  name={entry.name}
+                  path={entry.path}
+                  virtualPath={itemVirtualPath}
+                  commit={commit}
+                  change={change}
+                />
+              )
+            }
           }
-        }
-      })}
+        })}
     </>
   )
 }

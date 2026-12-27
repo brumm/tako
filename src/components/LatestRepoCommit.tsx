@@ -1,5 +1,6 @@
 import { useMostRecentRepoCommitQuery } from '../hooks/useMostRecentRepoCommitQuery'
 import { CollapseAllButton } from './CollapseAllButton'
+import { CompareButton } from './CompareButton'
 import { Finder } from './Finder'
 import { HistoryIcon } from './icons'
 import { useTako } from './Tako'
@@ -55,6 +56,7 @@ export const LatestRepoCommit = () => {
         </span>
       </div>
       <Finder sha={mostRecentRepoCommit.sha} />
+      <CompareButton />
       <a
         href={commitsUrl}
         className="d-none d-lg-flex flex-items-center gap-1 flex-shrink-0 Link--primary text-bold no-wrap"

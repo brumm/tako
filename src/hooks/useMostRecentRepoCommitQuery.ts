@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { TakoContextProps, useTako } from '../components/Tako'
+import { TakoSource, useTako } from '../components/Tako'
 
-export const mostRecentRepoCommitQueryConfig = (tako: TakoContextProps) => ({
+export const mostRecentRepoCommitQueryConfig = (tako: TakoSource) => ({
   queryKey: [
     'mostRecentRepoCommit',
     tako.repository,

@@ -7,56 +7,89 @@ import { encodePath } from './repo-urls'
 // replace the page. The hash holds the virtual path, so files in submodules and
 // behind symlinks can be found again.
 const PREFIX = '#tako='
+const COMPARE_PARAM = '&compare='
 
-export const getPreviewPath = () => {
+const parseHash = () => {
   if (!location.hash.startsWith(PREFIX)) {
-    return null
+    return { virtualPath: null, compareBase: null }
   }
-  try {
-    return decodeURIComponent(location.hash.slice(PREFIX.length)) || null
-  } catch {
-    return null
+  // both values are encoded, so the first & separates them
+  const [virtualPath, compareBase = ''] = location.hash
+    .slice(PREFIX.length)
+    .split(COMPARE_PARAM)
+    .map(decode)
+  return {
+    virtualPath: virtualPath || null,
+    compareBase: compareBase || null,
   }
 }
+
+const decode = (value: string) => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return ''
+  }
+}
+
+export const getPreviewPath = () => parseHash().virtualPath
+export const getCompareBase = () => parseHash().compareBase
+
+const createHash = (virtualPath: string | null, compareBase: string | null) =>
+  PREFIX +
+  encodePath(virtualPath ?? '') +
+  (compareBase === null ? '' : COMPARE_PARAM + encodePath(compareBase))
 
 export const syncPreviewUrl = (
   resolvePreview: (virtualPath: string) => Promise<PreviewFile | null>,
 ) => {
   const { pathname } = location
   let isActive = true
+  let isRestoring = false
 
   const unsubscribe = useTakoStore.subscribe((state, previousState) => {
     if (
-      state.previewedFile === previousState.previewedFile ||
+      isRestoring ||
+      (state.previewedFile === previousState.previewedFile &&
+        state.compareBase === previousState.compareBase) ||
       location.pathname !== pathname
     ) {
       return
     }
     const virtualPath = state.previewedFile?.virtualPath ?? null
-    if (virtualPath === getPreviewPath()) {
+    const { compareBase } = state
+    if (virtualPath === getPreviewPath() && compareBase === getCompareBase()) {
       return
     }
     // Turbo and GitHub's router keep their own data in history.state
     history.pushState(
       history.state,
       '',
-      virtualPath
-        ? PREFIX + encodePath(virtualPath)
+      virtualPath !== null || compareBase !== null
+        ? createHash(virtualPath, compareBase)
         : pathname + location.search,
     )
   })
 
   const handlePopState = async () => {
     const virtualPath = getPreviewPath()
-    const { previewedFile, onPreviewFile } = useTakoStore.getState()
-    if (
-      location.pathname !== pathname ||
-      virtualPath === (previewedFile?.virtualPath ?? null)
-    ) {
+    const base = getCompareBase()
+    const { previewedFile, compareBase, onPreviewFile, setCompareBase } =
+      useTakoStore.getState()
+    if (location.pathname !== pathname) {
       return
     }
-    if (virtualPath === null) {
-      return onPreviewFile(null)
+
+    isRestoring = true
+    if (base !== compareBase) {
+      setCompareBase(base)
+    }
+    if (virtualPath === null && previewedFile) {
+      onPreviewFile(null)
+    }
+    isRestoring = false
+    if (virtualPath === null || virtualPath === previewedFile?.virtualPath) {
+      return
     }
 
     const file = await resolvePreview(virtualPath).catch(() => null)

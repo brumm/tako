@@ -7,6 +7,8 @@ type Store = {
   hoveredFile: HoverFile | null // row under the pointer or keyboard focus
   isKeyboardCursor: boolean
   expandedPaths: ReadonlySet<string> // virtual paths
+  compareBase: string | null // ref the page's repository is compared with
+  isOnlyChangesVisible: boolean
   isFinderOpen: boolean
   isBlameVisible: boolean
   onHoverFile: (file: HoverFile) => void
@@ -15,6 +17,8 @@ type Store = {
   setExpanded: (virtualPath: string, isExpanded: boolean) => void
   revealPath: (virtualPath: string) => void
   collapseAll: () => void
+  setCompareBase: (base: string | null) => void
+  setOnlyChangesVisible: (isOnlyChangesVisible: boolean) => void
   setFinderOpen: (isFinderOpen: boolean) => void
   setBlameVisible: (isBlameVisible: boolean) => void
 }
@@ -25,11 +29,16 @@ export const useTakoStore = create<Store>()((set) => ({
   hoveredFile: null,
   isKeyboardCursor: false,
   expandedPaths: new Set(),
+  compareBase: null,
+  isOnlyChangesVisible: false,
   isFinderOpen: false,
   isBlameVisible: false,
   onHoverFile: (file) => set({ hoveredFile: file }),
   onPreviewFile: (file) =>
-    set({ previewedFile: file, previewMode: 'rendered' }),
+    set(({ compareBase }) => ({
+      previewedFile: file,
+      previewMode: getDefaultPreviewMode(compareBase),
+    })),
   setPreviewMode: (mode) => set({ previewMode: mode }),
   setExpanded: (virtualPath, isExpanded) =>
     set((state) => {
@@ -49,9 +58,22 @@ export const useTakoStore = create<Store>()((set) => ({
       ]),
     })),
   collapseAll: () => set({ expandedPaths: new Set(), hoveredFile: null }),
+  setCompareBase: (compareBase) =>
+    set(({ isOnlyChangesVisible }) => ({
+      compareBase,
+      previewMode: getDefaultPreviewMode(compareBase),
+      isOnlyChangesVisible: compareBase !== null && isOnlyChangesVisible,
+      // its row may be gone, which would leave the tree without a tab stop
+      hoveredFile: null,
+    })),
+  setOnlyChangesVisible: (isOnlyChangesVisible) =>
+    set({ isOnlyChangesVisible, hoveredFile: null }),
   setFinderOpen: (isFinderOpen) => set({ isFinderOpen }),
   setBlameVisible: (isBlameVisible) => set({ isBlameVisible }),
 }))
+
+const getDefaultPreviewMode = (compareBase: string | null): PreviewMode =>
+  compareBase === null ? 'rendered' : 'diff'
 
 const getAncestorPaths = (path: string) => {
   const segments = path.split('/').slice(0, -1)

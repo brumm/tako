@@ -8,11 +8,13 @@ import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
 import { useSetting } from '../hooks/useSetting'
 import { useSymlinkQuery } from '../hooks/useSymlinkQuery'
 import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
+import type { ChangedFile, ChangeSummary } from '../lib/compare'
 import { getRecencyColor } from '../lib/recency'
 import type { SymlinkTarget } from '../lib/repo-tree'
 import type { CommitInfo } from '../lib/tree-commit-info'
 import { truncateStyle } from '../lib/truncate-style'
 import { useTakoStore } from '../store'
+import { ChangeCell } from './ChangeCell'
 import { Contents } from './Contents'
 import { FileMetadataCell } from './FileMetadataCell'
 import {
@@ -39,6 +41,8 @@ type TreeItemProps = {
   target: SymlinkTarget
   variant?: 'symlink' | 'submodule'
   commit?: CommitInfo
+  change?: ChangedFile | ChangeSummary
+  isRemoved?: boolean
 }
 
 export const TreeItem = ({
@@ -48,6 +52,8 @@ export const TreeItem = ({
   target,
   variant,
   commit,
+  change,
+  isRemoved = false,
 }: TreeItemProps) => {
   const tako = useTako()
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
@@ -66,7 +72,8 @@ export const TreeItem = ({
   const setExpanded = useTakoStore((state) => state.setExpanded)
   const isDir = target.kind === 'dir'
   const isGenerated = target.kind === 'file' && target.isGenerated
-  const isHeatmapEnabled = useSetting('heatmap')
+  const isComparing = useTakoStore((state) => state.compareBase !== null)
+  const isHeatmapEnabled = useSetting('heatmap') && !isComparing
 
   const collapseEnabled = useSetting('collapseDirs') && isDir && !variant
   const contentsQuery = useRepoContentsQuery(target.path, {
@@ -156,6 +163,7 @@ export const TreeItem = ({
                 !isPreviewedFile && !isGenerated && variant !== 'submodule',
               'Link--secondary': !isPreviewedFile && isGenerated,
             })}
+            style={{ textDecoration: isRemoved ? 'line-through' : undefined }}
             title={[
               variant === 'symlink' ? `${name} → ${target.path}` : displayName,
               isGenerated && '(generated)',
@@ -167,6 +175,7 @@ export const TreeItem = ({
           </Link>
         </div>
 
+        {isComparing && <ChangeCell change={change} />}
         <LatestItemCommitTableCell commit={commit} />
         <FileMetadataCell {...(target.kind === 'file' && target)} />
       </Row>
@@ -188,13 +197,16 @@ export const SymlinkItem = ({
   path,
   virtualPath,
   commit,
+  change,
 }: {
   level: number
   name: string
   path: string
   virtualPath: string
   commit?: CommitInfo
+  change?: TreeItemProps['change']
 }) => {
+  const isComparing = useTakoStore((state) => state.compareBase !== null)
   const symlinkQuery = useSymlinkQuery(path)
   const { isCursor, cursorProps } = useCursor(path, virtualPath)
 
@@ -207,6 +219,7 @@ export const SymlinkItem = ({
         target={symlinkQuery.data}
         variant="symlink"
         commit={commit}
+        change={change}
       />
     )
   }
@@ -240,6 +253,7 @@ export const SymlinkItem = ({
       >
         {isBroken ? `${name} (broken symlink)` : name}
       </div>
+      {isComparing && <ChangeCell change={change} />}
     </Row>
   )
 }

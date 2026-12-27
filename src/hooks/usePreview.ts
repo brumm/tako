@@ -66,7 +66,7 @@ export const usePreview = (
       })
       return response.data
     },
-    enabled: canHighlight && !isImage,
+    enabled: canHighlight && !isImage && mode !== 'diff',
   })
 
   if (isImage) {

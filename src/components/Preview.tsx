@@ -1,9 +1,11 @@
+import { usePreviewMode } from '../hooks/useComparison'
 import { usePreview } from '../hooks/usePreview'
 import { formatBytes } from '../lib/format-bytes'
 import { rawUrl } from '../lib/repo-urls'
 import { useTakoStore } from '../store'
 import type { PreviewFile } from '../types'
 import { CodePreview } from './CodePreview'
+import { DiffPreview } from './DiffPreview'
 import { LargeFileIcon } from './icons'
 import { MarkdownPreview } from './MarkdownPreview'
 import { PreviewHeader } from './PreviewHeader'
@@ -26,8 +28,12 @@ export const Preview = () => {
 }
 
 const PreviewContent = ({ file }: { file: PreviewFile }) => {
-  const previewMode = useTakoStore((state) => state.previewMode)
+  const previewMode = usePreviewMode(file)
   const preview = usePreview(file, previewMode)
+
+  if (previewMode === 'diff') {
+    return <DiffPreview file={file} />
+  }
 
   switch (preview.kind) {
     case 'loading': {
