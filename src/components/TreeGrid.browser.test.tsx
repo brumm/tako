@@ -68,6 +68,17 @@ describe('tree keyboard navigation', () => {
     expect(row('README.md')).toHaveFocus()
   })
 
+  it.each(['l', '{ArrowRight}'])('opens files with %s', async (key) => {
+    await renderTako()
+    focusTree()
+    await userEvent.keyboard(`{End}${key}`)
+    expect(useTakoStore.getState().previewedFile?.path).toBe('README.md')
+
+    await userEvent.keyboard(key)
+    expect(useTakoStore.getState().previewedFile?.path).toBe('README.md')
+    expect(row('README.md')).toHaveFocus()
+  })
+
   it('leaves escape and tree keys to the outline while it is open', async () => {
     await renderTako()
     focusTree()

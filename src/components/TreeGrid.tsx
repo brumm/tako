@@ -40,12 +40,14 @@ export const TreeGrid = ({
     focusRow(rows[Math.min(Math.max(nextIndex, 0), rows.length - 1)])
   }
 
-  const expandOrEnter = () => {
-    const expanded = getRows().cursor?.getAttribute('aria-expanded')
-    if (expanded === 'false') {
-      getRows().cursor?.click()
-    } else if (expanded === 'true') {
+  const expandOrOpen = () => {
+    const { cursor } = getRows()
+    const { previewedFile } = useTakoStore.getState()
+    if (cursor?.getAttribute('aria-expanded') === 'true') {
       moveBy(1)
+    } else if (cursor?.dataset.virtualPath !== previewedFile?.virtualPath) {
+      // clicking the previewed file would close it
+      cursor?.click()
     }
   }
 
@@ -82,13 +84,13 @@ export const TreeGrid = ({
     {
       ArrowDown: whenFocused(() => moveBy(1)),
       ArrowUp: whenFocused(() => moveBy(-1)),
-      ArrowRight: whenFocused(expandOrEnter),
+      ArrowRight: whenFocused(expandOrOpen),
       ArrowLeft: whenFocused(collapseOrLeave),
       Home: whenFocused(() => focusRow(getRows().rows.at(0))),
       End: whenFocused(() => focusRow(getRows().rows.at(-1))),
       j: whenHovered(() => moveBy(1)),
       k: whenHovered(() => moveBy(-1)),
-      l: whenFocused(expandOrEnter),
+      l: whenFocused(expandOrOpen),
       h: whenFocused(collapseOrLeave),
       Enter: (event) => {
         const target = event.target as HTMLElement
