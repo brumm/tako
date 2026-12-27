@@ -29,6 +29,8 @@ import {
 import { LatestItemCommitTableCell } from './LatestItemCommitTableCell'
 import { useTako } from './Tako'
 
+const MAX_PREFETCH_SIZE = 1024 * 1024
+
 type TreeItemProps = {
   level: number
   name: string
@@ -90,11 +92,15 @@ export const TreeItem = ({
       ? {
           path: target.path,
           sha: target.sha,
+          size: target.size,
           repository: tako.repository,
           virtualPath,
         }
       : null
-  useRawFile({ file: previewFile }, { enabled: !!previewFile && isHovering })
+  useRawFile(
+    { file: previewFile },
+    { enabled: isHovering && (previewFile?.size ?? 0) <= MAX_PREFETCH_SIZE },
+  )
 
   return (
     <>

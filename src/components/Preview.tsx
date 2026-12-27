@@ -1,8 +1,11 @@
 import { usePreview } from '../hooks/usePreview'
+import { formatBytes } from '../lib/format-bytes'
+import { rawUrl } from '../lib/repo-urls'
 import { useTakoStore } from '../store'
 import type { PreviewFile } from '../types'
 import { CodePreview } from './CodePreview'
 import { LargeFileIcon } from './icons'
+import { MarkdownPreview } from './MarkdownPreview'
 import { PreviewHeader } from './PreviewHeader'
 import { TakoProvider } from './Tako'
 
@@ -23,16 +26,30 @@ export const Preview = () => {
 }
 
 const PreviewContent = ({ file }: { file: PreviewFile }) => {
-  const preview = usePreview(file)
+  const previewMode = useTakoStore((state) => state.previewMode)
+  const preview = usePreview(file, previewMode)
 
   switch (preview.kind) {
     case 'loading': {
       return null
     }
-    case 'unknown': {
+    case 'unknown':
+    case 'too-large': {
       return (
-        <div className="d-flex flex-items-center flex-justify-center width-full">
-          Can&apos;t preview this file
+        <div className="d-flex flex-column gap-2 flex-items-center flex-justify-center width-full p-3">
+          <div>
+            {preview.kind === 'too-large'
+              ? `Too large to preview (${formatBytes(preview.size)})`
+              : "Can't preview this file"}
+          </div>
+          <a
+            className="btn btn-sm"
+            href={rawUrl(file.repository, file.path)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open raw file
+          </a>
         </div>
       )
     }
@@ -48,18 +65,13 @@ const PreviewContent = ({ file }: { file: PreviewFile }) => {
     }
     case 'image': {
       return (
-        <div className="p-3 width-full">
+        <div className="p-3 width-full overflow-auto">
           <img src={preview.src} alt={file.path} style={{ maxWidth: '100%' }} />
         </div>
       )
     }
     case 'markdown': {
-      return (
-        <div
-          dangerouslySetInnerHTML={{ __html: preview.html }}
-          className="overflow-auto markdown-body p-3 width-full"
-        />
-      )
+      return <MarkdownPreview file={file} html={preview.html} />
     }
     case 'code': {
       return <CodePreview text={preview.text} html={preview.html} />

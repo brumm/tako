@@ -2,6 +2,7 @@ import { truncateStyle } from '../lib/truncate-style'
 import { useTakoStore } from '../store'
 import type { PreviewFile } from '../types'
 import { XCircleIcon } from './icons'
+import { PreviewModeToggle } from './PreviewModeToggle'
 
 export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
@@ -15,6 +16,7 @@ export const PreviewHeader = ({ file }: { file: PreviewFile }) => {
       >
         {file.path}
       </div>
+      <PreviewModeToggle file={file} />
       <button
         type="button"
         className="btn-octicon"
