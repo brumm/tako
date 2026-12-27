@@ -114,6 +114,24 @@ export const githubHandlers = [
     },
   ),
 
+  // GET /repos/{owner}/{repo}/git/blobs/{sha}, tree entries use "path-oid"
+  http.get(
+    'https://api.github.com/repos/:owner/:repo/git/blobs/:sha',
+    ({ params }) => {
+      const sha = params.sha as string
+      const object =
+        mockRepoObjects[sha.replace(/-oid$/, '')] ??
+        Object.values(mockRepoObjects).find(({ oid }) => oid === sha)
+      if (object?.__typename !== 'Blob') {
+        return HttpResponse.json({ message: 'Not Found' }, { status: 404 })
+      }
+      return HttpResponse.json({
+        encoding: 'base64',
+        content: btoa(object.text),
+      })
+    },
+  ),
+
   // GET github.com/{owner}/{repo}/tree-commit-info/{ref}/{path}
   http.get(
     'https://github.com/:owner/:repo/tree-commit-info/:ref/*?',

@@ -1,6 +1,7 @@
 import { useTakoStore } from '../store'
 import type { PreviewFile } from '../types'
 import { openFile } from './open-file'
+import { encodePath } from './repo-urls'
 
 // GitHub's router ignores hash changes, a query param makes it refetch and
 // replace the page. The hash holds the virtual path, so files in submodules and
@@ -40,7 +41,7 @@ export const syncPreviewUrl = (
       history.state,
       '',
       virtualPath
-        ? PREFIX + virtualPath.split('/').map(encodeURIComponent).join('/')
+        ? PREFIX + encodePath(virtualPath)
         : pathname + location.search,
     )
   })

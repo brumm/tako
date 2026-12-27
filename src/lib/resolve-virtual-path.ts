@@ -35,7 +35,13 @@ export const resolveVirtualPath = async (
         : entry
     if (target.kind === 'file') {
       return index === names.length - 1
-        ? { path: target.path, sha: target.sha, repository, virtualPath }
+        ? {
+            path: target.path,
+            sha: target.sha,
+            size: target.size,
+            repository,
+            virtualPath,
+          }
         : null
     }
     path = target.path
