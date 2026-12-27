@@ -1,9 +1,12 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useBlame } from '../hooks/useBlame'
 import { useTakoStore } from '../store'
 import { BlameGutter } from './BlameGutter'
 
 const LINE_HEIGHT = 20
+const FADE_DURATION = 150
+// Rendering the text twice is noticeable beyond that
+const MAX_FADE_LENGTH = 200_000
 
 export const CodePreview = ({
   text,
@@ -19,10 +22,6 @@ export const CodePreview = ({
   const lineNumbers = useMemo(
     () => Array.from({ length: lineCount }, (_, index) => index + 1).join('\n'),
     [lineCount],
-  )
-  const highlightedLines = useMemo(
-    () => html && getHighlightedLines(html, text),
-    [html, text],
   )
 
   return (
@@ -76,19 +75,58 @@ export const CodePreview = ({
               {lineNumbers}
             </div>
           </div>
-          {highlightedLines ? (
-            <div
-              data-code
-              className="highlight position-relative pr-3"
-              dangerouslySetInnerHTML={{ __html: highlightedLines }}
-            />
-          ) : (
-            <div data-code className="position-relative pr-3">
-              {text}
-            </div>
-          )}
+          <Code key={text} text={text} html={html} />
         </div>
       </div>
+    </div>
+  )
+}
+
+const Code = ({ text, html }: { text: string; html?: string }) => {
+  const highlightedLines = useMemo(
+    () => html && getHighlightedLines(html, text),
+    [html, text],
+  )
+  // Colors that arrive after the text fade in. The plain text fades out above
+  // them, fading both would dim the code halfway through
+  const [isPlainTextVisible, setPlainTextVisible] = useState(
+    !highlightedLines && text.length <= MAX_FADE_LENGTH,
+  )
+  const fadeOut = useCallback((element: HTMLElement | null) => {
+    const animation = element?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: FADE_DURATION,
+      easing: 'ease-out',
+      fill: 'forwards',
+    })
+    animation?.addEventListener('finish', () => setPlainTextVisible(false))
+    return () => animation?.cancel()
+  }, [])
+
+  if (!highlightedLines) {
+    return (
+      <div data-code className="position-relative pr-3">
+        {text}
+      </div>
+    )
+  }
+  return (
+    <div className="position-relative">
+      <div
+        data-code
+        className="highlight pr-3"
+        dangerouslySetInnerHTML={{ __html: highlightedLines }}
+      />
+      {isPlainTextVisible && (
+        <div
+          ref={fadeOut}
+          data-fading-text
+          aria-hidden="true"
+          className="position-absolute top-0 left-0"
+          style={{ pointerEvents: 'none', userSelect: 'none' }}
+        >
+          {text}
+        </div>
+      )}
     </div>
   )
 }

@@ -16,6 +16,10 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 })
 
+// happy-dom has no animations
+Element.prototype.animate ??= () =>
+  Object.assign(new EventTarget(), { cancel: () => {} }) as Animation
+
 // Mock browser extension APIs (chrome and browser) for webextension-polyfill
 ;(() => {
   const browserStorage = new Map<string, any>()
