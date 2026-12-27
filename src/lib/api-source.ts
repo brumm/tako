@@ -16,6 +16,7 @@ import { resolveRepository } from './repository'
 import type { Source } from './source'
 
 export const createApiSource = (client: Octokit): Source => ({
+  hasFileMetadata: true,
   resolveRepository: (...args) => resolveRepository(client, ...args),
   fetchTreeEntries: (...args) => fetchTreeEntries(client, ...args),
   resolveSymlink: (...args) => resolveSymlink(client, ...args),

@@ -207,6 +207,7 @@ const fetchRawFile: Source['fetchRawFile'] = async ({ repository, path }) => {
 }
 
 export const pageSource: Source = {
+  hasFileMetadata: false,
   resolveRepository,
   fetchTreeEntries,
   resolveSymlink,

@@ -1,6 +1,7 @@
 import { formatBytes } from '../lib/format-bytes'
 import type { FileMetadata } from '../lib/repo-tree'
 import { useTakoStore } from '../store'
+import { useTako } from './Tako'
 
 // Rendered for directories too, so that the columns before it line up
 export const FileMetadataCell = ({
@@ -8,9 +9,10 @@ export const FileMetadataCell = ({
   lineCount,
   language,
 }: FileMetadata) => {
+  const { source } = useTako()
   const hasPreviewedFile = useTakoStore((state) => state.previewedFile !== null)
 
-  if (hasPreviewedFile) {
+  if (hasPreviewedFile || !source.hasFileMetadata) {
     return null
   }
 

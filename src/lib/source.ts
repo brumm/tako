@@ -10,6 +10,7 @@ import type { SymlinkTarget, TreeEntry } from './repo-tree'
 // Where repository data comes from: the API with a token (api-source) or
 // github.com itself without one (page-source)
 export type Source = {
+  hasFileMetadata: boolean
   // refAndPath is what follows tree/ in the url, the default branch without it
   resolveRepository: (
     owner: string,
