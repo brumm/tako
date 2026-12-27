@@ -34,9 +34,10 @@ export const fetchTreeCommitInfo = async (
   const { entries } = (await response.json()) as {
     entries: Record<string, RawCommitInfo>
   }
+  // GitHub collapses single-child directories into one entry ("docker/worker")
   return Object.fromEntries(
     Object.entries(entries).map(([name, commit]) => [
-      name,
+      name.split('/')[0],
       toCommitInfo(commit),
     ]),
   )
@@ -47,13 +48,15 @@ const toCommitInfo = ({
   date,
   shortMessageHtmlLink,
 }: RawCommitInfo): CommitInfo => {
-  const link = new DOMParser()
-    .parseFromString(shortMessageHtmlLink.value, 'text/html')
-    .querySelector('a')
-  const title = link?.textContent ?? ''
+  // Issue references split the message into multiple sibling links
+  const { body } = new DOMParser().parseFromString(
+    shortMessageHtmlLink.value,
+    'text/html',
+  )
+  const title = body.textContent ?? ''
   return {
     title,
-    message: link?.getAttribute('title') || title,
+    message: body.querySelector('a')?.getAttribute('title') || title,
     date,
     url,
   }

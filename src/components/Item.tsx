@@ -9,6 +9,7 @@ import { useSymlinkQuery } from '../hooks/useSymlinkQuery'
 import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
 import type { SymlinkTarget } from '../lib/repo-tree'
 import type { CommitInfo } from '../lib/tree-commit-info'
+import { truncateStyle } from '../lib/truncate-style'
 import { useTakoStore } from '../store'
 import { Contents } from './Contents'
 import { LatestItemCommitTableCell } from './LatestItemCommitTableCell'
@@ -118,21 +119,23 @@ export const TreeItem = ({
             />
           )}
         </div>
-        <div role="rowheader" className="flex-auto min-width-0 col-md-2 mr-3">
-          <span className="css-truncate css-truncate-target d-block width-fit">
-            <Link
-              path={contentsPath}
-              type={isDir ? 'tree' : 'blob'}
-              className={clsx('cursor-pointer', {
-                'Link--primary': !isPreviewedFile && variant !== 'submodule',
-              })}
-              title={
-                variant === 'symlink' ? `${name} → ${target.path}` : displayName
-              }
-            >
-              {displayName}
-            </Link>
-          </span>
+        <div
+          role="rowheader"
+          className="flex-auto min-width-0 col-md-2 mr-3"
+          style={truncateStyle}
+        >
+          <Link
+            path={contentsPath}
+            type={isDir ? 'tree' : 'blob'}
+            className={clsx('cursor-pointer', {
+              'Link--primary': !isPreviewedFile && variant !== 'submodule',
+            })}
+            title={
+              variant === 'symlink' ? `${name} → ${target.path}` : displayName
+            }
+          >
+            {displayName}
+          </Link>
         </div>
 
         <LatestItemCommitTableCell commit={commit} />
@@ -192,15 +195,14 @@ export const SymlinkItem = ({
       >
         {isBroken ? WarningIcon : <LoadingSpinnerIcon />}
       </div>
-      <div role="rowheader" className="flex-auto min-width-0 col-md-2 mr-3">
-        <span
-          className={clsx(
-            'css-truncate css-truncate-target d-block width-fit',
-            { 'color-fg-danger': isBroken },
-          )}
-        >
-          {isBroken ? `${name} (broken symlink)` : name}
-        </span>
+      <div
+        role="rowheader"
+        className={clsx('flex-auto min-width-0 col-md-2 mr-3', {
+          'color-fg-danger': isBroken,
+        })}
+        style={truncateStyle}
+      >
+        {isBroken ? `${name} (broken symlink)` : name}
       </div>
     </Row>
   )
@@ -241,7 +243,7 @@ const Row = ({
     <div
       role="row"
       className={clsx(
-        'Box-row Box-row--focus-gray py-2 d-flex position-relative',
+        'Box-row Box-row--focus-gray py-2 d-flex flex-items-center position-relative',
         {
           'navigation-focus': isActive,
         },

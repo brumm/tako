@@ -1,6 +1,7 @@
 import { format } from 'timeago.js'
 
 import type { CommitInfo } from '../lib/tree-commit-info'
+import { truncateStyle } from '../lib/truncate-style'
 import { useTakoStore } from '../store'
 
 export const LatestItemCommitTableCell = ({
@@ -19,19 +20,18 @@ export const LatestItemCommitTableCell = ({
       <div
         role="gridcell"
         className="flex-auto min-width-0 d-none d-md-block col-5 mr-3"
+        style={truncateStyle}
       >
-        <span className="css-truncate css-truncate-target d-block width-fit markdown-title">
-          <a
-            title={commit.message}
-            className="Link--secondary"
-            href={commit.url}
-            onClick={(event) => {
-              event.stopPropagation()
-            }}
-          >
-            {commit.title}
-          </a>
-        </span>
+        <a
+          title={commit.message}
+          className="Link--secondary"
+          href={commit.url}
+          onClick={(event) => {
+            event.stopPropagation()
+          }}
+        >
+          {commit.title}
+        </a>
       </div>
       <div
         role="gridcell"
