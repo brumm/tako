@@ -15,32 +15,76 @@ const SELECTORS = {
 let mounted: {
   root: Root
   container: HTMLElement
+  pathname: string
   unsubscribe: () => void
 } | null = null
 
 export const isTakoMounted = () => {
-  if (mounted && !mounted.container.isConnected) {
+  if (
+    mounted &&
+    (!mounted.container.isConnected || mounted.pathname !== location.pathname)
+  ) {
     unmountTako()
   }
   return mounted !== null
 }
 
-export const mountTako = async (children: ReactNode) => {
+export const mountTako = async (
+  children: ReactNode,
+  onMount: () => () => void = () => () => {},
+) => {
   if (isTakoMounted()) {
     return
   }
 
   const fileTree = await waitForElement(SELECTORS.fileTree)
-  fileTree.classList.add('d-none')
-
   const container = createContainer()
-  fileTree.after(container)
+  replaceFileTree(fileTree, container)
 
-  render(container, children, () =>
-    useTakoStore.subscribe((state) =>
+  render(container, children, () => {
+    const unsubscribe = useTakoStore.subscribe((state) =>
       setWideLayout(state.previewedFile !== null),
-    ),
-  )
+    )
+    const stopKeeping = keepAttached(fileTree, container)
+    const cleanup = onMount()
+    return () => {
+      stopKeeping()
+      unsubscribe()
+      cleanup()
+    }
+  })
+}
+
+const replaceFileTree = (fileTree: Element, container: HTMLElement) => {
+  fileTree.classList.add('d-none')
+  if (fileTree.nextElementSibling !== container) {
+    fileTree.after(container)
+  }
+}
+
+// GitHub throws away the server-rendered page, and tako with it, when it
+// hydrates after tako mounted. The container keeps its react root, so putting
+// it back into the new page keeps all state
+const keepAttached = (fileTree: Element, container: HTMLElement) => {
+  const { pathname } = location
+
+  const observer = new MutationObserver(() => {
+    if (
+      (fileTree.isConnected && container.isConnected) ||
+      location.pathname !== pathname
+    ) {
+      return
+    }
+    const newFileTree = document.querySelector(SELECTORS.fileTree)
+    if (newFileTree) {
+      fileTree = newFileTree
+      replaceFileTree(fileTree, container)
+      setWideLayout(useTakoStore.getState().previewedFile !== null)
+    }
+  })
+  observer.observe(document.documentElement, { childList: true, subtree: true })
+
+  return () => observer.disconnect()
 }
 
 export const mountTokenPrompt = async (children: ReactNode) => {
@@ -81,7 +125,12 @@ const render = (
 ) => {
   const root = createRoot(container)
   root.render(children)
-  mounted = { root, container, unsubscribe: subscribe() }
+  mounted = {
+    root,
+    container,
+    pathname: location.pathname,
+    unsubscribe: subscribe(),
+  }
 }
 
 const setWideLayout = (isWideLayoutEnabled: boolean) => {

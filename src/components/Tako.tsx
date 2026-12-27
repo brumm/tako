@@ -10,6 +10,7 @@ import { RepositoryInfo } from '../types'
 import { Contents } from './Contents'
 import { LatestRepoCommit } from './LatestRepoCommit'
 import { Preview } from './Preview'
+import { TreeGrid } from './TreeGrid'
 
 export type TakoContextProps = {
   repository: RepositoryInfo
@@ -58,15 +59,14 @@ export const Tako = ({ path = '' }: { path?: string }) => {
             className="d-flex position-relative"
             style={{ maxHeight: '80vh' }}
           >
-            <div
-              role="grid"
+            <TreeGrid
               className={clsx('min-width-0 d-md-block overflow-y-auto', {
                 'flex-auto': !hasPreviewedFile,
                 'flex-shrink-0': hasPreviewedFile,
               })}
             >
               <Contents path={path} virtualPath={path} />
-            </div>
+            </TreeGrid>
 
             {hasPreviewedFile && (
               <Preview

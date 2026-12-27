@@ -18,7 +18,7 @@ describe('Tako', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('grid')).toBeInTheDocument()
+      expect(screen.getByRole('treegrid')).toBeInTheDocument()
     })
 
     const takoContainer = document.querySelector('.tako')

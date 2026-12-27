@@ -8,7 +8,7 @@ const toText = (html: string) =>
 it('uses the classes of GitHub themes', () => {
   const html = highlight('const a = "b" // c', 'ts')!
   expect(html).toContain('<span class="pl-k">const</span>')
-  expect(html).toContain('<span class="pl-s">"b"</span>')
+  expect(html).toContain('<span class="pl-s">&quot;b&quot;</span>')
   expect(html).toContain('<span class="pl-c">// c</span>')
   expect(html).not.toContain('hljs')
 })

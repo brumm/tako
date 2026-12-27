@@ -1,6 +1,6 @@
 import type { RepositoryInfo } from '../types'
 
-const encodePath = (path: string) =>
+export const encodePath = (path: string) =>
   path.split('/').map(encodeURIComponent).join('/')
 
 const fileUrl =
