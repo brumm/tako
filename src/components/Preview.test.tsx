@@ -69,7 +69,7 @@ describe('markdown preview', () => {
     )
     fireEvent.click(screen.getByText('Code'))
     await waitFor(() =>
-      expect(document.querySelector('[data-line]')).toBeInTheDocument(),
+      expect(document.querySelector('[data-code-preview]')).toBeInTheDocument(),
     )
     expect(document.querySelector('.markdown-body')).not.toBeInTheDocument()
   })
