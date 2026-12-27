@@ -9,7 +9,7 @@ Lightning-fast expandable file tree that integrates into GitHub's UI.
 Have you ever wanted a faster way to explore a Github repository? Who hasn't!
 Tako replaces the default repository file listing with an interactive file tree and integrated file preview. Never wait for a full page refresh ever again, all contents are prefetched intelligently so it's blazingly fast!
 
-https://github.com/user-attachments/assets/785d5fe5-487f-4e63-b4c7-21e1490af200
+https://github.com/user-attachments/assets/5b933d50-6781-43ce-8102-e926ca1a9cf2
 
 ## Features
 
