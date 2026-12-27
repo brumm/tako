@@ -1,4 +1,5 @@
 import { useMostRecentRepoCommitQuery } from '../hooks/useMostRecentRepoCommitQuery'
+import { CollapseAllButton } from './CollapseAllButton'
 import { Finder } from './Finder'
 import { HistoryIcon } from './icons'
 import { useTako } from './Tako'
@@ -61,6 +62,7 @@ export const LatestRepoCommit = () => {
         <HistoryIcon />
         {mostRecentRepoCommit.totalCommitCount} Commits
       </a>
+      <CollapseAllButton />
     </div>
   )
 }

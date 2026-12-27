@@ -3,7 +3,8 @@ import { HoverFile, PreviewFile } from './types'
 
 type Store = {
   previewedFile: PreviewFile | null
-  hoveredFile: HoverFile | null
+  hoveredFile: HoverFile | null // row under the pointer or keyboard focus
+  isKeyboardCursor: boolean
   expandedPaths: ReadonlySet<string> // virtual paths
   isFinderOpen: boolean
   onHoverFile: (file: HoverFile) => void
@@ -17,6 +18,7 @@ type Store = {
 export const useTakoStore = create<Store>()((set) => ({
   previewedFile: null,
   hoveredFile: null,
+  isKeyboardCursor: false,
   expandedPaths: new Set(),
   isFinderOpen: false,
   onHoverFile: (file) => set({ hoveredFile: file }),
@@ -38,7 +40,7 @@ export const useTakoStore = create<Store>()((set) => ({
         ...getAncestorPaths(virtualPath),
       ]),
     })),
-  collapseAll: () => set({ expandedPaths: new Set() }),
+  collapseAll: () => set({ expandedPaths: new Set(), hoveredFile: null }),
   setFinderOpen: (isFinderOpen) => set({ isFinderOpen }),
 }))
 

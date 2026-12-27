@@ -25,7 +25,10 @@ export const isTakoMounted = () => {
   return mounted !== null
 }
 
-export const mountTako = async (children: ReactNode) => {
+export const mountTako = async (
+  children: ReactNode,
+  onMount: () => () => void = () => () => {},
+) => {
   if (isTakoMounted()) {
     return
   }
@@ -36,11 +39,16 @@ export const mountTako = async (children: ReactNode) => {
   const container = createContainer()
   fileTree.after(container)
 
-  render(container, children, () =>
-    useTakoStore.subscribe((state) =>
+  render(container, children, () => {
+    const unsubscribe = useTakoStore.subscribe((state) =>
       setWideLayout(state.previewedFile !== null),
-    ),
-  )
+    )
+    const cleanup = onMount()
+    return () => {
+      unsubscribe()
+      cleanup()
+    }
+  })
 }
 
 export const mountTokenPrompt = async (children: ReactNode) => {

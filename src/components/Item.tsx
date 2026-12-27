@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { JSX, ReactNode, createElement, useEffect, useState } from 'react'
 
+import { useCursor } from '../hooks/useCursor'
 import { useDirChainQuery } from '../hooks/useDirChainQuery'
 import { useRawFile } from '../hooks/useRawFile'
 import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
@@ -47,12 +48,10 @@ export const TreeItem = ({
   commit,
 }: TreeItemProps) => {
   const tako = useTako()
-  const onHoverFile = useTakoStore((state) => state.onHoverFile)
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
-  const isHovering = useTakoStore(
-    (state) =>
-      state.hoveredFile?.virtualPath === virtualPath &&
-      state.hoveredFile.repository === tako.repository,
+  const { isCursor: isHovering, cursorProps } = useCursor(
+    target.path,
+    virtualPath,
   )
   const isPreviewedFile = useTakoStore(
     (state) =>
@@ -105,13 +104,9 @@ export const TreeItem = ({
         tint={
           isHeatmapEnabled && commit ? getRecencyColor(commit.date) : undefined
         }
-        onPointerEnter={() =>
-          onHoverFile({
-            path: target.path,
-            repository: tako.repository,
-            virtualPath,
-          })
-        }
+        aria-expanded={isDir ? isExpanded : undefined}
+        aria-selected={isDir ? undefined : isPreviewedFile}
+        {...cursorProps}
         onClick={() => {
           if (isDir) {
             setExpanded(virtualPath, !isExpanded)
@@ -195,6 +190,7 @@ export const SymlinkItem = ({
   commit?: CommitInfo
 }) => {
   const symlinkQuery = useSymlinkQuery(path)
+  const { isCursor, cursorProps } = useCursor(path, virtualPath)
 
   if (symlinkQuery.data) {
     return (
@@ -211,7 +207,12 @@ export const SymlinkItem = ({
 
   const isBroken = symlinkQuery.isError
   return (
-    <Row level={level} virtualPath={virtualPath} active={false}>
+    <Row
+      level={level}
+      virtualPath={virtualPath}
+      active={isCursor}
+      {...cursorProps}
+    >
       <div
         role="gridcell"
         className="mr-1 flex-shrink-0 d-flex flex-items-center"
@@ -275,6 +276,7 @@ const Row = ({
   return (
     <div
       role="row"
+      aria-level={level}
       data-virtual-path={virtualPath}
       className={clsx(
         'Box-row Box-row--focus-gray py-2 d-flex flex-items-center position-relative',
@@ -285,6 +287,7 @@ const Row = ({
       style={{
         paddingLeft: `calc(${level} * var(--primer-stack-padding-normal, 16px))`,
         backgroundColor: isActive ? undefined : tint,
+        outlineOffset: -2,
       }}
       {...props}
     >
@@ -312,7 +315,7 @@ const Link = ({
       event.preventDefault()
     }
   }
-  return createElement('a', { ...props, href, onClick })
+  return createElement('a', { ...props, href, onClick, tabIndex: -1 })
 }
 
 const useDeferredLoading = (isLoading: boolean, delay = 500) => {

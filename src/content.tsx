@@ -12,8 +12,13 @@ import {
   mountTokenPrompt,
   unmountTako,
 } from './lib/github-page'
+import { loadExpandedPaths, rememberExpandedPaths } from './lib/expanded-paths'
+import { openFile } from './lib/open-file'
+import { getPreviewPath, syncPreviewUrl } from './lib/preview-url'
 import { getRepository } from './lib/repository'
+import { resolveVirtualPath } from './lib/resolve-virtual-path'
 import { queryClient } from './queryClient'
+import { useTakoStore } from './store'
 
 let startingTako = false
 const startTako = async () => {
@@ -73,8 +78,13 @@ const startTako = async () => {
 
 const renderTako = async (octokit: Octokit) => {
   const { repository, path } = await getRepository(octokit)
+  const resolvePreview = (virtualPath: string) =>
+    resolveVirtualPath({ client: octokit, repository }, virtualPath, path)
+  const previewPath = getPreviewPath()
 
-  await Promise.all([
+  const [expandedPaths, previewedFile] = await Promise.all([
+    loadExpandedPaths(repository),
+    previewPath ? resolvePreview(previewPath).catch(() => null) : null,
     queryClient.fetchQuery(
       repoContentsQueryConfig({ client: octokit, repository }, path),
     ),
@@ -87,6 +97,18 @@ const renderTako = async (octokit: Octokit) => {
     <TakoProvider client={octokit} repository={repository}>
       <Tako path={path} />
     </TakoProvider>,
+    () => {
+      useTakoStore.setState({ expandedPaths: new Set(expandedPaths) })
+      const stopRemembering = rememberExpandedPaths(repository)
+      const stopSyncing = syncPreviewUrl(resolvePreview)
+      if (previewedFile) {
+        openFile(previewedFile)
+      }
+      return () => {
+        stopRemembering()
+        stopSyncing()
+      }
+    },
   )
 
   browser.runtime.sendMessage({
