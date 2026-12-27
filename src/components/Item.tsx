@@ -7,11 +7,13 @@ import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
 import { useSetting } from '../hooks/useSetting'
 import { useSymlinkQuery } from '../hooks/useSymlinkQuery'
 import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
+import { getRecencyColor } from '../lib/recency'
 import type { SymlinkTarget } from '../lib/repo-tree'
 import type { CommitInfo } from '../lib/tree-commit-info'
 import { truncateStyle } from '../lib/truncate-style'
 import { useTakoStore } from '../store'
 import { Contents } from './Contents'
+import { FileMetadataCell } from './FileMetadataCell'
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -62,6 +64,8 @@ export const TreeItem = ({
   )
   const setExpanded = useTakoStore((state) => state.setExpanded)
   const isDir = target.kind === 'dir'
+  const isGenerated = target.kind === 'file' && target.isGenerated
+  const isHeatmapEnabled = useSetting('heatmap')
 
   const collapseEnabled = useSetting('collapseDirs') && isDir && !variant
   const contentsQuery = useRepoContentsQuery(target.path, {
@@ -98,6 +102,9 @@ export const TreeItem = ({
         level={level}
         virtualPath={virtualPath}
         active={isHovering || isPreviewedFile}
+        tint={
+          isHeatmapEnabled && commit ? getRecencyColor(commit.date) : undefined
+        }
         onPointerEnter={() =>
           onHoverFile({
             path: target.path,
@@ -144,17 +151,23 @@ export const TreeItem = ({
             path={contentsPath}
             type={isDir ? 'tree' : 'blob'}
             className={clsx('cursor-pointer', {
-              'Link--primary': !isPreviewedFile && variant !== 'submodule',
+              'Link--primary':
+                !isPreviewedFile && !isGenerated && variant !== 'submodule',
+              'Link--secondary': !isPreviewedFile && isGenerated,
             })}
-            title={
-              variant === 'symlink' ? `${name} → ${target.path}` : displayName
-            }
+            title={[
+              variant === 'symlink' ? `${name} → ${target.path}` : displayName,
+              isGenerated && '(generated)',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           >
             {displayName}
           </Link>
         </div>
 
         <LatestItemCommitTableCell commit={commit} />
+        <FileMetadataCell {...(target.kind === 'file' && target)} />
       </Row>
 
       {isExpanded && (
@@ -249,12 +262,14 @@ const Row = ({
   level,
   virtualPath,
   active: isActive,
+  tint,
   children,
   ...props
 }: {
   level: number
   virtualPath: string
   active: boolean
+  tint?: string
   children: ReactNode
 } & JSX.IntrinsicElements['div']) => {
   return (
@@ -269,6 +284,7 @@ const Row = ({
       )}
       style={{
         paddingLeft: `calc(${level} * var(--primer-stack-padding-normal, 16px))`,
+        backgroundColor: isActive ? undefined : tint,
       }}
       {...props}
     >

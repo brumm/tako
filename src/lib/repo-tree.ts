@@ -2,9 +2,17 @@ import { Octokit } from '@octokit/rest'
 import invariant from 'tiny-invariant'
 import type { RepositoryInfo } from '../types'
 
+// Only some sources know these
+export type FileMetadata = {
+  size?: number
+  lineCount?: number
+  isGenerated?: boolean
+  language?: { name: string; color: string | null }
+}
+
 export type TreeEntry =
   | { kind: 'dir'; name: string; path: string }
-  | { kind: 'file'; name: string; path: string; sha: string }
+  | ({ kind: 'file'; name: string; path: string; sha: string } & FileMetadata)
   | { kind: 'symlink'; name: string; path: string }
   | {
       kind: 'submodule'
@@ -15,7 +23,7 @@ export type TreeEntry =
 
 export type SymlinkTarget =
   | { kind: 'dir'; path: string }
-  | { kind: 'file'; path: string; sha: string }
+  | ({ kind: 'file'; path: string; sha: string } & FileMetadata)
 
 // GitHub file modes (decimal)
 const SYMLINK_MODE = 40960
@@ -28,6 +36,10 @@ type RawTreeEntry = {
   mode: number
   oid: string
   submodule: { gitUrl: string } | null
+  size: number
+  lineCount: number | null
+  isGenerated: boolean
+  language: { name: string; color: string | null } | null
 }
 
 export const fetchTreeEntries = async (
@@ -49,6 +61,13 @@ export const fetchTreeEntries = async (
                 type
                 mode
                 oid
+                size
+                lineCount
+                isGenerated
+                language {
+                  name
+                  color
+                }
                 submodule {
                   gitUrl
                 }
@@ -133,8 +152,9 @@ const fetchObject = async <T>(
 
 const toTreeEntry = (
   repository: RepositoryInfo,
-  { name, path, type, mode, oid, submodule }: RawTreeEntry,
+  entry: RawTreeEntry,
 ): TreeEntry => {
+  const { name, path, type, mode, oid, submodule } = entry
   if (type === 'tree') {
     return { kind: 'dir', name, path }
   }
@@ -150,7 +170,16 @@ const toTreeEntry = (
   if (mode === SYMLINK_MODE) {
     return { kind: 'symlink', name, path }
   }
-  return { kind: 'file', name, path, sha: oid }
+  return {
+    kind: 'file',
+    name,
+    path,
+    sha: oid,
+    size: entry.size,
+    lineCount: entry.lineCount ?? undefined,
+    isGenerated: entry.isGenerated,
+    language: entry.language ?? undefined,
+  }
 }
 
 // gitUrl can be ssh, https or relative to the parent repository

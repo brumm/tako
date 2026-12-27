@@ -12,7 +12,18 @@ const treeEntry = (
   type: 'blob' | 'tree' | 'commit',
   mode: number,
   submodule: { gitUrl: string } | null = null,
-) => ({ name, path, type, mode, oid: `${path}-oid`, submodule })
+) => ({
+  name,
+  path,
+  type,
+  mode,
+  oid: `${path}-oid`,
+  submodule,
+  size: type === 'blob' ? 1229 : 0,
+  lineCount: type === 'blob' ? 42 : null,
+  isGenerated: false,
+  language: type === 'blob' ? { name: 'TypeScript', color: '#3178c6' } : null,
+})
 
 export const mockRepoObjects: Record<string, MockObject> = {
   '': {

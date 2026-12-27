@@ -44,6 +44,13 @@ Object.defineProperty(globalThis, 'localStorage', {
           }
           storageListeners.forEach((listener) => listener(changes, 'sync'))
         },
+        remove: async (key: string) => {
+          const oldValue = browserStorage.get(key)
+          browserStorage.delete(key)
+          storageListeners.forEach((listener) =>
+            listener({ [key]: { oldValue } }, 'sync'),
+          )
+        },
       },
       onChanged: {
         addListener: (callback: Function) => {

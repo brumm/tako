@@ -2,6 +2,7 @@ import browser from 'webextension-polyfill'
 
 export const DEFAULT_SETTINGS = {
   collapseDirs: false,
+  heatmap: false,
 }
 
 export type Settings = typeof DEFAULT_SETTINGS

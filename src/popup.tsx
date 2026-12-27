@@ -5,11 +5,14 @@ import browser from 'webextension-polyfill'
 import takoIcon from './assets/icon-32.png'
 import { useSetting } from './hooks/useSetting'
 import { setSetting, Settings } from './lib/settings'
+import { validateToken } from './lib/validate-token'
 import { queryClient } from './queryClient'
 
-type TokenValidation = {
-  valid: boolean
-  scopes: string[]
+const reloadActiveTab = async () => {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+  if (tab?.id) {
+    await browser.tabs.reload(tab.id)
+  }
 }
 
 const LoadingSpinner = () => (
@@ -31,27 +34,9 @@ const LoadingSpinner = () => (
 
 const TokenSection = () => {
   const [editingToken, setEditingToken] = useState(false)
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false)
 
-  const validateMutation = useMutation({
-    mutationFn: async (tokenToValidate: string): Promise<TokenValidation> => {
-      const response = await fetch('https://api.github.com/user', {
-        headers: {
-          Authorization: `Bearer ${tokenToValidate}`,
-        },
-      })
-
-      if (!response.ok) {
-        return { valid: false, scopes: [] }
-      }
-
-      const scopesHeader = response.headers.get('X-OAuth-Scopes')
-      const scopes = scopesHeader ? scopesHeader.split(', ') : []
-      const hasRequiredScopes =
-        scopes.includes('repo') || scopes.includes('public_repo')
-
-      return { valid: hasRequiredScopes, scopes }
-    },
-  })
+  const validateMutation = useMutation({ mutationFn: validateToken })
 
   const loadTokenMutation = useMutation({
     mutationFn: async () => {
@@ -73,14 +58,16 @@ const TokenSection = () => {
     onSuccess: async (newToken) => {
       loadTokenMutation.mutate()
       setEditingToken(false)
+      await reloadActiveTab()
+    },
+  })
 
-      const [tab] = await browser.tabs.query({
-        active: true,
-        currentWindow: true,
-      })
-      if (tab.id) {
-        await browser.tabs.reload(tab.id)
-      }
+  const removeTokenMutation = useMutation({
+    mutationFn: () => browser.storage.sync.remove('token'),
+    onSuccess: async () => {
+      loadTokenMutation.mutate()
+      setConfirmingRemoval(false)
+      await reloadActiveTab()
     },
   })
 
@@ -109,7 +96,7 @@ const TokenSection = () => {
   }
 
   const token = loadTokenMutation.data
-  const tokenValidation = validateMutation.data
+  const isTokenValid = validateMutation.data
 
   if (!token) {
     return null
@@ -141,6 +128,28 @@ const TokenSection = () => {
             </button>
           </div>
         </form>
+      ) : confirmingRemoval ? (
+        <div className="token-edit">
+          <span className="toggle-label">
+            Remove token? Tako will ask for a new one.
+          </span>
+          <div className="token-actions">
+            <button
+              type="button"
+              onClick={() => removeTokenMutation.mutate()}
+              className="btn-remove"
+            >
+              Remove token
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingRemoval(false)}
+              className="btn-cancel"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="token-display">
           <div className="token-info">
@@ -148,17 +157,21 @@ const TokenSection = () => {
             <span className="token-status">
               {validateMutation.isPending ? (
                 <LoadingSpinner />
-              ) : tokenValidation ? (
-                tokenValidation.valid ? (
-                  <CheckIcon />
-                ) : (
-                  <XIcon />
-                )
-              ) : null}
+              ) : isTokenValid === undefined ? null : isTokenValid ? (
+                <CheckIcon />
+              ) : (
+                <XIcon />
+              )}
             </span>
           </div>
           <button onClick={() => setEditingToken(true)} className="btn-change">
             Change
+          </button>
+          <button
+            onClick={() => setConfirmingRemoval(true)}
+            className="btn-cancel"
+          >
+            Remove
           </button>
         </div>
       )}
@@ -269,6 +282,7 @@ const Popup = () => {
         setting="collapseDirs"
         label="Collapse nested directories"
       />
+      <SettingToggle setting="heatmap" label="Tint recently changed files" />
       <TokenSection />
     </div>
   )
