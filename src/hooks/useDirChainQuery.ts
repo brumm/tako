@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTako } from '../components/Tako'
-import { repoContentsQueryConfig } from './useRepoContentsQuery'
+import { peekContents, repoContentsQueryConfig } from './useRepoContentsQuery'
 
 export const useDirChainQuery = (path: string, config = {}) => {
   const tako = useTako()
@@ -34,6 +34,17 @@ export const useDirChainQuery = (path: string, config = {}) => {
       )
 
       return { chain, leafPath: currentPath, leafContents }
+    },
+    placeholderData: () => {
+      const chain: string[] = []
+      let leafPath = path
+      let leafContents = peekContents(tako, leafPath)
+      while (leafContents?.length === 1 && leafContents[0].kind === 'dir') {
+        chain.push(leafContents[0].name)
+        leafPath = leafContents[0].path
+        leafContents = peekContents(tako, leafPath)
+      }
+      return leafContents && { chain, leafPath, leafContents }
     },
     ...config,
   })

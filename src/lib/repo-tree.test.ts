@@ -1,7 +1,13 @@
 import { Octokit } from '@octokit/rest'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { mockRepoObjects } from '../test/mocks/github'
-import { fetchTreeEntries, resolveSymlink } from './repo-tree'
+import { server } from '../test/setup'
+import {
+  createTreeEntriesFetcher,
+  fetchTreeEntries,
+  resolveSymlink,
+} from './repo-tree'
 
 const client = new Octokit()
 const repository = { owner: 'brumm', repo: 'tako', ref: 'main' }
@@ -119,5 +125,54 @@ describe('resolveSymlink', () => {
 
   it.each(['broken-link', 'missing-link'])('fails for %s', async (path) => {
     await expect(resolveSymlink(client, repository, path)).rejects.toThrow()
+  })
+})
+
+describe('createTreeEntriesFetcher', () => {
+  it('batches directories, and retries them one by one', async () => {
+    const requests: object[] = []
+    let isFailing = false
+    server.use(
+      http.post('https://api.github.com/graphql', async ({ request }) => {
+        const { variables } = (await request.clone().json()) as {
+          variables: Record<string, string>
+        }
+        requests.push(variables)
+        if (!('expression0' in variables)) {
+          return undefined
+        }
+        return isFailing
+          ? HttpResponse.json({}, { status: 502 })
+          : HttpResponse.json({
+              data: {
+                repository: {
+                  tree0: mockRepoObjects['src'],
+                  tree1: null,
+                },
+              },
+            })
+      }),
+    )
+    const fetchEntries = createTreeEntriesFetcher(client)
+    const fetchBoth = () =>
+      Promise.allSettled([
+        fetchEntries(repository, 'src'),
+        fetchEntries(repository, 'nope'),
+      ])
+
+    const results = await fetchBoth()
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      expression0: 'main:src',
+      expression1: 'main:nope',
+    })
+    expect(results).toMatchObject([
+      { status: 'fulfilled', value: [{ name: 'index.ts' }] },
+      { status: 'rejected' },
+    ])
+
+    isFailing = true
+    expect(await fetchBoth()).toMatchObject(results)
+    expect(requests).toHaveLength(4)
   })
 })

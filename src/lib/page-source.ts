@@ -12,7 +12,7 @@ import {
 import type { LatestCommit } from './latest-commit'
 import { rewriteRichText } from './markdown'
 import { fetchPageRefs } from './refs'
-import { fetchPageRepoPaths } from './repo-paths'
+import { fetchPageRepoPaths, getListedEntries } from './repo-paths'
 import {
   resolveRelativePath,
   sortTreeEntries,
@@ -90,7 +90,9 @@ const fetchTreeEntries: Source['fetchTreeEntries'] = async (
     const { paths } = await fetchPageRepoPaths(repository, refInfo.currentOid)
     const names = new Set(entries.map((entry) => entry.name))
     entries.push(
-      ...getChildren(paths, path).filter((entry) => !names.has(entry.name)),
+      ...(getListedEntries(paths, path) ?? []).filter(
+        (entry) => !names.has(entry.name),
+      ),
     )
   }
   return sortTreeEntries(entries)
@@ -138,22 +140,6 @@ const toTreeEntry = (
 
 const joinPath = (parentPath: string, name: string) =>
   parentPath ? `${parentPath}/${name}` : name
-
-const getChildren = (paths: string[], parentPath: string) => {
-  const prefix = parentPath && `${parentPath}/`
-  const children = new Map<string, TreeEntry>()
-  for (const path of paths) {
-    if (path.startsWith(prefix)) {
-      const [name, ...rest] = path.slice(prefix.length).split('/')
-      children.set(name, {
-        kind: rest.length > 0 ? 'dir' : 'file',
-        name,
-        path: prefix + name,
-      })
-    }
-  }
-  return [...children.values()]
-}
 
 const resolveSymlink: Source['resolveSymlink'] = async (
   repository,

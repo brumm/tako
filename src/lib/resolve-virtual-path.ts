@@ -15,6 +15,16 @@ export const resolveVirtualPath = async (
   let path = isInRoot ? rootPath : ''
   const names = virtualPath.slice(isInRoot ? rootPath.length + 1 : 0).split('/')
 
+  // Most paths lead through plain directories, which can load all at once
+  for (let depth = 1; depth < names.length; depth++) {
+    queryClient.prefetchQuery(
+      repoContentsQueryConfig(
+        { source, repository },
+        [path, ...names.slice(0, depth)].filter(Boolean).join('/'),
+      ),
+    )
+  }
+
   for (const [index, name] of names.entries()) {
     const tako = { source, repository }
     const entries = await queryClient.fetchQuery(

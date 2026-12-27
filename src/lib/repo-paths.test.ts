@@ -2,7 +2,7 @@ import { Octokit } from '@octokit/rest'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { server } from '../test/setup'
-import { fetchRepoPaths } from './repo-paths'
+import { fetchRepoPaths, getListedEntries } from './repo-paths'
 
 const repository = { owner: 'brumm', repo: 'tako', ref: 'main' }
 
@@ -43,4 +43,21 @@ describe('fetchRepoPaths', () => {
       isTruncated: true,
     })
   })
+})
+
+it('lists directories from file paths', () => {
+  const paths = ['README.md', 'src/a/deep/x.ts', 'src/a/y.ts', 'src/z.ts']
+  expect(getListedEntries(paths, '')).toEqual([
+    { kind: 'file', name: 'README.md', path: 'README.md' },
+    { kind: 'dir', name: 'src', path: 'src' },
+  ])
+  expect(getListedEntries(paths, 'src')).toEqual([
+    { kind: 'dir', name: 'a', path: 'src/a' },
+    { kind: 'file', name: 'z.ts', path: 'src/z.ts' },
+  ])
+  expect(getListedEntries(paths, 'src/a')?.map(({ name }) => name)).toEqual([
+    'deep',
+    'y.ts',
+  ])
+  expect(getListedEntries(paths, 'nope')).toBeUndefined()
 })

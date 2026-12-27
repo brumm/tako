@@ -29,6 +29,9 @@ export type SymlinkTarget =
 const SYMLINK_MODE = 40960
 const SORT_ORDER = ['submodule', 'dir', 'file', 'symlink']
 
+// Much faster than localeCompare
+const { compare: compareNames } = new Intl.Collator()
+
 type RawTreeEntry = {
   name: string
   path: string
@@ -42,59 +45,128 @@ type RawTreeEntry = {
   language: { name: string; color: string | null } | null
 }
 
+const ENTRIES = `
+  ... on Tree {
+    entries {
+      name
+      path
+      type
+      mode
+      oid
+      size
+      lineCount
+      isGenerated
+      language {
+        name
+        color
+      }
+      submodule {
+        gitUrl
+      }
+    }
+  }
+`
+// GitHub gives up on queries that take too long
+const MAX_BATCH_SIZE = 10
+
 export const fetchTreeEntries = async (
   client: Octokit,
   repository: RepositoryInfo,
   path: string,
 ) => {
+  const tree = await fetchObject<{ entries: RawTreeEntry[] }>(
+    client,
+    repository,
+    path,
+    ENTRIES,
+  )
+  return toTreeEntries(repository, path, tree)
+}
+
+const toTreeEntries = (
+  repository: RepositoryInfo,
+  path: string,
+  tree: { entries?: RawTreeEntry[] } | null,
+) => {
+  invariant(tree?.entries, `Tree not found: ${path}`)
+  return sortTreeEntries(
+    tree.entries.map((entry) => toTreeEntry(repository, entry)),
+  )
+}
+
+const fetchTreeEntriesBatch = async (
+  client: Octokit,
+  repository: RepositoryInfo,
+  paths: string[],
+) => {
+  const variables = paths.map((_, index) => `$expression${index}: String!`)
   const response = await client.graphql<{
-    repository: { object: { entries: RawTreeEntry[] } | null }
+    repository: Record<string, { entries?: RawTreeEntry[] } | null>
   }>(
     `
-      query ($owner: String!, $repo: String!, $expression: String!) {
+      query ($owner: String!, $repo: String!, ${variables.join(', ')}) {
         repository(owner: $owner, name: $repo) {
-          object(expression: $expression) {
-            ... on Tree {
-              entries {
-                name
-                path
-                type
-                mode
-                oid
-                size
-                lineCount
-                isGenerated
-                language {
-                  name
-                  color
-                }
-                submodule {
-                  gitUrl
-                }
-              }
-            }
-          }
+          ${paths
+            .map(
+              (_, index) =>
+                `tree${index}: object(expression: $expression${index}) { ${ENTRIES} }`,
+            )
+            .join('\n')}
         }
       }
     `,
     {
       owner: repository.owner,
       repo: repository.repo,
-      expression: `${repository.ref}:${path}`,
+      ...Object.fromEntries(
+        paths.map((path, index) => [
+          `expression${index}`,
+          `${repository.ref}:${path}`,
+        ]),
+      ),
     },
   )
+  return paths.map((_, index) => response.repository[`tree${index}`])
+}
 
-  const entries = response.repository.object?.entries
-  invariant(entries, `Tree not found: ${path}`)
+// Directories that are asked for at the same time share a request
+export const createTreeEntriesFetcher = (client: Octokit) => {
+  type Trees = Awaited<ReturnType<typeof fetchTreeEntriesBatch>> | null
+  type Batch = { paths: string[]; trees: Promise<Trees> }
+  const batches = new Map<string, Batch>()
 
-  return sortTreeEntries(entries.map((entry) => toTreeEntry(repository, entry)))
+  return async (repository: RepositoryInfo, path: string) => {
+    const key = JSON.stringify(repository)
+    let batch = batches.get(key)
+    if (!batch || batch.paths.length === MAX_BATCH_SIZE) {
+      const paths: string[] = []
+      batch = {
+        paths,
+        trees: Promise.resolve().then(() => {
+          if (batches.get(key)?.paths === paths) {
+            batches.delete(key)
+          }
+          return paths.length > 1
+            ? fetchTreeEntriesBatch(client, repository, paths).catch(() => null)
+            : null
+        }),
+      }
+      batches.set(key, batch)
+    }
+    const index = batch.paths.push(path) - 1
+    const trees = await batch.trees
+    // One bad directory fails the whole request, so each gets its own then
+    return trees
+      ? toTreeEntries(repository, path, trees[index])
+      : fetchTreeEntries(client, repository, path)
+  }
 }
 
 export const sortTreeEntries = (entries: TreeEntry[]) =>
   entries.toSorted(
     (a, b) =>
       SORT_ORDER.indexOf(a.kind) - SORT_ORDER.indexOf(b.kind) ||
-      a.name.localeCompare(b.name),
+      compareNames(a.name, b.name),
   )
 
 export const resolveSymlink = async (

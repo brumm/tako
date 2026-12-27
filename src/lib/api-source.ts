@@ -11,14 +11,14 @@ import {
 import { fetchRawFile } from './raw-file'
 import { fetchRefs } from './refs'
 import { fetchRepoPaths } from './repo-paths'
-import { fetchTreeEntries, resolveSymlink } from './repo-tree'
+import { createTreeEntriesFetcher, resolveSymlink } from './repo-tree'
 import { resolveRepository } from './repository'
 import type { Source } from './source'
 
 export const createApiSource = (client: Octokit): Source => ({
   hasFileMetadata: true,
   resolveRepository: (...args) => resolveRepository(client, ...args),
-  fetchTreeEntries: (...args) => fetchTreeEntries(client, ...args),
+  fetchTreeEntries: createTreeEntriesFetcher(client),
   resolveSymlink: (...args) => resolveSymlink(client, ...args),
   fetchLatestCommit: (...args) => fetchLatestCommit(client, ...args),
   fetchRepoPaths: (...args) => fetchRepoPaths(client, ...args),
