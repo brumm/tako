@@ -1,18 +1,22 @@
 import clsx from 'clsx'
-import { JSX, ReactNode, createElement, useEffect, useState } from 'react'
+import { JSX, ReactNode, createElement, memo, useEffect, useState } from 'react'
 
 import { useCursor } from '../hooks/useCursor'
 import { useDirChainQuery } from '../hooks/useDirChainQuery'
-import { useRawFile } from '../hooks/useRawFile'
-import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
-import { useSetting } from '../hooks/useSetting'
+import { prefetchPreview } from '../hooks/usePreview'
+import {
+  repoContentsQueryConfig,
+  useRepoContentsQuery,
+} from '../hooks/useRepoContentsQuery'
 import { useSymlinkQuery } from '../hooks/useSymlinkQuery'
-import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
+import { treeCommitInfoQueryConfig } from '../hooks/useTreeCommitInfo'
 import type { ChangedFile, ChangeSummary } from '../lib/compare'
 import { getRecencyColor } from '../lib/recency'
+import type { Settings } from '../lib/settings'
 import type { SymlinkTarget } from '../lib/repo-tree'
 import type { CommitInfo } from '../lib/tree-commit-info'
 import { truncateStyle } from '../lib/truncate-style'
+import { queryClient } from '../queryClient'
 import { useTakoStore } from '../store'
 import { ChangeCell } from './ChangeCell'
 import { Contents } from './Contents'
@@ -32,8 +36,6 @@ import {
 import { LatestItemCommitTableCell } from './LatestItemCommitTableCell'
 import { useTako } from './Tako'
 
-const MAX_PREFETCH_SIZE = 1024 * 1024
-
 type TreeItemProps = {
   level: number
   name: string
@@ -43,9 +45,11 @@ type TreeItemProps = {
   commit?: CommitInfo
   change?: ChangedFile | ChangeSummary
   isRemoved?: boolean
+  settings: Settings
 }
 
-export const TreeItem = ({
+// Rows are many and render slowly, so they only do when they changed
+export const TreeItem = memo(function TreeItem({
   level,
   name,
   virtualPath,
@@ -54,12 +58,36 @@ export const TreeItem = ({
   commit,
   change,
   isRemoved = false,
-}: TreeItemProps) => {
+  settings,
+}: TreeItemProps) {
   const tako = useTako()
   const onPreviewFile = useTakoStore((state) => state.onPreviewFile)
+  const previewFile =
+    target.kind === 'file'
+      ? {
+          path: target.path,
+          sha: target.sha,
+          size: target.size,
+          repository: tako.repository,
+          virtualPath,
+        }
+      : null
   const { isCursor: isHovering, cursorProps } = useCursor(
     target.path,
     virtualPath,
+    () => {
+      if (previewFile) {
+        prefetchPreview(
+          tako,
+          previewFile,
+          () =>
+            useTakoStore.getState().hoveredFile?.virtualPath === virtualPath,
+        )
+      } else {
+        queryClient.prefetchQuery(repoContentsQueryConfig(tako, target.path))
+        queryClient.prefetchQuery(treeCommitInfoQueryConfig(tako, target.path))
+      }
+    },
   )
   const isPreviewedFile = useTakoStore(
     (state) =>
@@ -73,13 +101,12 @@ export const TreeItem = ({
   const isDir = target.kind === 'dir'
   const isGenerated = target.kind === 'file' && target.isGenerated
   const isComparing = useTakoStore((state) => state.compareBase !== null)
-  const isHeatmapEnabled = useSetting('heatmap') && !isComparing
+  const isHeatmapEnabled = settings.heatmap && !isComparing
 
-  const collapseEnabled = useSetting('collapseDirs') && isDir && !variant
+  const collapseEnabled = settings.collapseDirs && isDir && !variant
   const contentsQuery = useRepoContentsQuery(target.path, {
-    enabled: isDir && isHovering,
+    enabled: isDir && isExpanded,
   })
-  useTreeCommitInfo(target.path, { enabled: isDir && isHovering })
   const chainQuery = useDirChainQuery(target.path, {
     enabled: collapseEnabled && isExpanded,
   })
@@ -92,21 +119,6 @@ export const TreeItem = ({
   const displayName = chain?.chain.length
     ? [name, ...chain.chain].join('/')
     : name
-
-  const previewFile =
-    target.kind === 'file'
-      ? {
-          path: target.path,
-          sha: target.sha,
-          size: target.size,
-          repository: tako.repository,
-          virtualPath,
-        }
-      : null
-  useRawFile(
-    { file: previewFile },
-    { enabled: isHovering && (previewFile?.size ?? 0) <= MAX_PREFETCH_SIZE },
-  )
 
   return (
     <>
@@ -189,15 +201,16 @@ export const TreeItem = ({
       )}
     </>
   )
-}
+})
 
-export const SymlinkItem = ({
+export const SymlinkItem = memo(function SymlinkItem({
   level,
   name,
   path,
   virtualPath,
   commit,
   change,
+  settings,
 }: {
   level: number
   name: string
@@ -205,7 +218,8 @@ export const SymlinkItem = ({
   virtualPath: string
   commit?: CommitInfo
   change?: TreeItemProps['change']
-}) => {
+  settings: Settings
+}) {
   const isComparing = useTakoStore((state) => state.compareBase !== null)
   const symlinkQuery = useSymlinkQuery(path)
   const { isCursor, cursorProps } = useCursor(path, virtualPath)
@@ -220,6 +234,7 @@ export const SymlinkItem = ({
         variant="symlink"
         commit={commit}
         change={change}
+        settings={settings}
       />
     )
   }
@@ -256,7 +271,7 @@ export const SymlinkItem = ({
       {isComparing && <ChangeCell change={change} />}
     </Row>
   )
-}
+})
 
 const ItemIcon = ({
   kind,

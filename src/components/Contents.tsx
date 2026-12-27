@@ -1,10 +1,14 @@
+import { useMemo } from 'react'
 import { useComparison } from '../hooks/useComparison'
 import { useRepoContentsQuery } from '../hooks/useRepoContentsQuery'
+import { useSetting } from '../hooks/useSetting'
 import { useTreeCommitInfo } from '../hooks/useTreeCommitInfo'
 import { sortTreeEntries } from '../lib/repo-tree'
 import { useTakoStore } from '../store'
 import { SymlinkItem, TreeItem } from './Item'
 import { TakoProvider, useTako } from './Tako'
+
+const SUBMODULE_ROOT = { kind: 'dir', path: '' } as const
 
 type Props = {
   path?: string
@@ -17,6 +21,13 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
   const hasPreviewedFile = useTakoStore((state) => state.previewedFile !== null)
   const isOnlyChangesVisible = useTakoStore(
     (state) => state.isOnlyChangesVisible,
+  )
+
+  const collapseDirs = useSetting('collapseDirs')
+  const heatmap = useSetting('heatmap')
+  const settings = useMemo(
+    () => ({ collapseDirs, heatmap }),
+    [collapseDirs, heatmap],
   )
 
   // Removed directories only exist in the comparison, submodules never do
@@ -78,6 +89,7 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
                   target={entry}
                   commit={commit}
                   change={change}
+                  settings={settings}
                   isRemoved={isRemovedEntry}
                 />
               )
@@ -103,10 +115,11 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
                     level={level}
                     name={`${entry.name} @ ${entry.repository.ref.slice(0, 7)}`}
                     virtualPath={itemVirtualPath}
-                    target={{ kind: 'dir', path: '' }}
+                    target={SUBMODULE_ROOT}
                     variant="submodule"
                     commit={commit}
                     change={change}
+                    settings={settings}
                   />
                 </TakoProvider>
               )
@@ -122,6 +135,7 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
                   virtualPath={itemVirtualPath}
                   commit={commit}
                   change={change}
+                  settings={settings}
                 />
               )
             }

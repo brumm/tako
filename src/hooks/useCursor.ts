@@ -2,7 +2,11 @@ import { useTako } from '../components/Tako'
 import { useTakoStore } from '../store'
 
 // The hovered or focused row, keyboard and pointer share one cursor
-export const useCursor = (path: string, virtualPath: string) => {
+export const useCursor = (
+  path: string,
+  virtualPath: string,
+  onEnter = () => {},
+) => {
   const { repository } = useTako()
   const onHoverFile = useTakoStore((state) => state.onHoverFile)
   const isCursor = useTakoStore(
@@ -14,6 +18,7 @@ export const useCursor = (path: string, virtualPath: string) => {
   const moveCursor = () => {
     if (!isCursor) {
       onHoverFile({ path, repository, virtualPath })
+      onEnter()
     }
   }
   const handlePointer = () => {
