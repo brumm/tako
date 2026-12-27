@@ -12,7 +12,7 @@ export type FileMetadata = {
 
 export type TreeEntry =
   | { kind: 'dir'; name: string; path: string }
-  | ({ kind: 'file'; name: string; path: string; sha: string } & FileMetadata)
+  | ({ kind: 'file'; name: string; path: string; sha?: string } & FileMetadata)
   | { kind: 'symlink'; name: string; path: string }
   | {
       kind: 'submodule'
@@ -23,7 +23,7 @@ export type TreeEntry =
 
 export type SymlinkTarget =
   | { kind: 'dir'; path: string }
-  | ({ kind: 'file'; path: string; sha: string } & FileMetadata)
+  | ({ kind: 'file'; path: string; sha?: string } & FileMetadata)
 
 // GitHub file modes (decimal)
 const SYMLINK_MODE = 40960
@@ -87,14 +87,15 @@ export const fetchTreeEntries = async (
   const entries = response.repository.object?.entries
   invariant(entries, `Tree not found: ${path}`)
 
-  return entries
-    .map((entry) => toTreeEntry(repository, entry))
-    .sort(
-      (a, b) =>
-        SORT_ORDER.indexOf(a.kind) - SORT_ORDER.indexOf(b.kind) ||
-        a.name.localeCompare(b.name),
-    )
+  return sortTreeEntries(entries.map((entry) => toTreeEntry(repository, entry)))
 }
+
+export const sortTreeEntries = (entries: TreeEntry[]) =>
+  entries.toSorted(
+    (a, b) =>
+      SORT_ORDER.indexOf(a.kind) - SORT_ORDER.indexOf(b.kind) ||
+      a.name.localeCompare(b.name),
+  )
 
 export const resolveSymlink = async (
   client: Octokit,
@@ -199,7 +200,7 @@ const getSubmoduleRepository = (
   return { owner: submoduleOwner, repo: submoduleRepo, ref: oid }
 }
 
-const resolveRelativePath = (symlinkPath: string, target: string) => {
+export const resolveRelativePath = (symlinkPath: string, target: string) => {
   const parts = symlinkPath.split('/').slice(0, -1)
   for (const part of target.split('/')) {
     if (part === '..') {

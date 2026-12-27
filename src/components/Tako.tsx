@@ -1,10 +1,10 @@
-import { Octokit } from '@octokit/rest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import clsx from 'clsx'
 import { createContext, useContext, useMemo } from 'react'
 
 import { queryClient } from '../queryClient'
+import type { Source } from '../lib/source'
 import { useTakoStore } from '../store'
 import { RepositoryInfo } from '../types'
 import { Contents } from './Contents'
@@ -13,26 +13,26 @@ import { Preview } from './Preview'
 
 export type TakoContextProps = {
   repository: RepositoryInfo
-  client: Octokit
+  source: Source
 }
 
 const TakoContext = createContext<TakoContextProps>({} as TakoContextProps)
 
 export const TakoProvider = ({
   repository,
-  client: optionalClient,
+  source: optionalSource,
   children,
 }: {
   repository: RepositoryInfo
-  client?: Octokit
+  source?: Source
   children: React.ReactNode
 }) => {
   const tako = useTako()
-  const client = optionalClient || tako.client
+  const source = optionalSource || tako.source
 
   const contextValue = useMemo(
-    () => ({ repository, client }),
-    [repository, client],
+    () => ({ repository, source }),
+    [repository, source],
   )
   return (
     <TakoContext.Provider value={contextValue}>{children}</TakoContext.Provider>

@@ -1,5 +1,6 @@
 import { Octokit } from '@octokit/rest'
 import { render, screen } from '@testing-library/react'
+import { createApiSource } from '../lib/api-source'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { Tako, TakoProvider } from './Tako'
@@ -10,7 +11,7 @@ describe('Tako (Browser)', () => {
 
     render(
       <TakoProvider
-        client={octokit}
+        source={createApiSource(octokit)}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />
@@ -31,7 +32,7 @@ describe('Tako (Browser)', () => {
 
     const { unmount } = render(
       <TakoProvider
-        client={octokit}
+        source={createApiSource(octokit)}
         repository={{ owner: 'brumm', repo: 'tako', ref: 'main' }}
       >
         <Tako />

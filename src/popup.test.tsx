@@ -62,7 +62,5 @@ it('removes the token after confirmation', async () => {
   fireEvent.click(screen.getByText('Remove token'))
   await waitFor(() => expect(reload).toHaveBeenCalledWith(1))
   expect(await browser.storage.sync.get('token')).toEqual({})
-  await waitFor(() =>
-    expect(screen.queryByText('GitHub Token')).not.toBeInTheDocument(),
-  )
+  expect(await screen.findByText('Add')).toBeInTheDocument()
 })

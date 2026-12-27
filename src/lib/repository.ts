@@ -2,6 +2,7 @@ import { Octokit } from '@octokit/rest'
 import { utils } from 'github-url-detection'
 import invariant from 'tiny-invariant'
 import type { RepositoryInfo } from '../types'
+import type { Source } from './source'
 
 // tree/{ref}/{path} is ambiguous when the ref contains slashes, so resolve
 // every prefix and pick the longest one that exists
@@ -38,14 +39,15 @@ const resolveRef = async (
   return ref
 }
 
-export const getRepository = async (
+export type ResolvedRepository = { repository: RepositoryInfo; path: string }
+
+export const resolveRepository = async (
   octokit: Octokit,
-): Promise<{ repository: RepositoryInfo; path: string }> => {
-  const info = utils.getRepositoryInfo()
-  invariant(info)
-  const { owner, name: repo, path } = info
-  if (path?.startsWith('tree/')) {
-    const refAndPath = decodeURIComponent(path.replace('tree/', ''))
+  owner: string,
+  repo: string,
+  refAndPath?: string,
+): Promise<ResolvedRepository> => {
+  if (refAndPath) {
     const ref = await resolveRef(octokit, owner, repo, refAndPath)
     return {
       repository: { owner, repo, ref },
@@ -58,4 +60,17 @@ export const getRepository = async (
     repository: { owner, repo, ref: repoResponse.data.default_branch },
     path: '',
   }
+}
+
+export const getRepository = (source: Source) => {
+  const info = utils.getRepositoryInfo()
+  invariant(info)
+  const { owner, name: repo, path } = info
+  return source.resolveRepository(
+    owner,
+    repo,
+    path?.startsWith('tree/')
+      ? decodeURIComponent(path.replace('tree/', ''))
+      : undefined,
+  )
 }

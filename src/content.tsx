@@ -12,7 +12,10 @@ import {
   mountTokenPrompt,
   unmountTako,
 } from './lib/github-page'
+import { createApiSource } from './lib/api-source'
+import { pageSource } from './lib/page-source'
 import { getRepository } from './lib/repository'
+import type { Source } from './lib/source'
 import { queryClient } from './queryClient'
 
 let startingTako = false
@@ -51,40 +54,47 @@ const startTako = async () => {
     }
 
     const { token } = await browser.storage.sync.get('token')
-    if (!token) {
-      return await renderTokenPrompt()
-    }
+    const octokit = token ? new Octokit({ auth: token }) : null
+    const isInvalidToken = octokit !== null && (await isUnauthorized(octokit))
 
-    const octokit = new Octokit({ auth: token })
+    if (octokit && !isInvalidToken) {
+      return await renderTako(createApiSource(octokit))
+    }
 
     try {
-      await octokit.users.getAuthenticated()
-    } catch (error) {
-      if (error.status === 401) {
-        return await renderTokenPrompt({ invalidToken: true })
-      }
+      await renderTako(pageSource, { invalidToken: isInvalidToken })
+    } catch {
+      await renderTokenPrompt({ invalidToken: isInvalidToken })
     }
-
-    return await renderTako(octokit)
   } finally {
     startingTako = false
   }
 }
 
-const renderTako = async (octokit: Octokit) => {
-  const { repository, path } = await getRepository(octokit)
+const isUnauthorized = async (octokit: Octokit) => {
+  try {
+    await octokit.users.getAuthenticated()
+    return false
+  } catch (error) {
+    return error.status === 401
+  }
+}
+
+const renderTako = async (source: Source, { invalidToken = false } = {}) => {
+  const { repository, path } = await getRepository(source)
 
   await Promise.all([
     queryClient.fetchQuery(
-      repoContentsQueryConfig({ client: octokit, repository }, path),
+      repoContentsQueryConfig({ source, repository }, path),
     ),
-    queryClient.fetchQuery(
-      mostRecentRepoCommitQueryConfig({ client: octokit, repository }),
+    queryClient.prefetchQuery(
+      mostRecentRepoCommitQueryConfig({ source, repository }),
     ),
   ])
 
   await mountTako(
-    <TakoProvider client={octokit} repository={repository}>
+    <TakoProvider source={source} repository={repository}>
+      {invalidToken && <TokenPrompt invalidToken />}
       <Tako path={path} />
     </TakoProvider>,
   )

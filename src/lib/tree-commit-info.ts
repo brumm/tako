@@ -32,6 +32,9 @@ export const fetchTreeCommitInfo = async (
   )
 }
 
+export const getMessageTitle = (html: string) =>
+  new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
+
 const toCommitInfo = ({
   url,
   date,

@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => ({
       port: 5173,
     },
   },
+  // preload urls would resolve against github.com in the content script
+  build: { modulePreload: false },
   plugins: [
     react(),
     crx({ manifest: { ...manifest, version } }),

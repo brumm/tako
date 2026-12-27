@@ -17,6 +17,13 @@ export const Contents = ({ path = '', level = 1, virtualPath = '' }: Props) => {
     enabled: !hasPreviewedFile,
   })
 
+  if (query.isError && !query.data) {
+    return (
+      <div className="Box-row py-2 color-fg-muted">
+        Couldn&apos;t load this directory
+      </div>
+    )
+  }
   if (!query.data) {
     return null
   }

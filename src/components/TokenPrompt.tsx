@@ -27,7 +27,8 @@ export const TokenPrompt = ({ invalidToken }) => {
             </span>
           ) : (
             <span>
-              Tako needs a <b>personal acccess token</b> to work.{' '}
+              Tako needs a <b>personal access token</b> to show this
+              repository.{' '}
             </span>
           )}
           <a

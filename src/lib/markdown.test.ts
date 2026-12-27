@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   frontmatterToCodeBlock,
   rewriteMarkdownHtml,
+  rewriteRichText,
   toCodeBlock,
 } from './markdown'
 
@@ -65,4 +66,37 @@ it('shows frontmatter as yaml', () => {
   )
   const withoutFrontmatter = '# Hi\n---\na\n---\n'
   expect(frontmatterToCodeBlock(withoutFrontmatter)).toBe(withoutFrontmatter)
+})
+
+describe('rewriteRichText', () => {
+  const rewriteRich = (html: string) => {
+    const element = document.createElement('div')
+    element.innerHTML = rewriteRichText(
+      `<article class="markdown-body">${html}</article>`,
+      { owner: 'brumm', repo: 'tako', ref: 'feat/x' },
+    )
+    return element
+  }
+
+  it('marks links into the repository and leaves urls alone', () => {
+    const { children } = rewriteRich(
+      '<a href="/brumm/tako/blob/feat/x/docs/b%20c.md#top"></a>' +
+        '<a href="/other/repo/blob/feat/x/a.md"></a>' +
+        '<a href="https://x.com/brumm/tako/blob/feat/x/a.md"></a>',
+    )
+    expect(
+      [...children].map((link) => link.getAttribute('data-repo-path')),
+    ).toEqual(['docs/b c.md', null, null])
+    expect(children[0].getAttribute('href')).toBe(
+      '/brumm/tako/blob/feat/x/docs/b%20c.md#top',
+    )
+  })
+
+  it('unwraps the article and adds anchors', () => {
+    const element = rewriteRich(
+      '<div class="markdown-heading"><h2>Get started</h2></div>',
+    )
+    expect(element.querySelector('article')).toBeNull()
+    expect(element.querySelector('h2')!.dataset.anchor).toBe('get-started')
+  })
 })

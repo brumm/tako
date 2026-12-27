@@ -1,3 +1,4 @@
+import { createApiSource } from '../lib/api-source'
 import { Octokit } from '@octokit/rest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -36,7 +37,10 @@ const renderPreview = (path: string, ref = 'main') => {
   })
   render(
     <QueryClientProvider client={queryClient}>
-      <TakoProvider client={new Octokit()} repository={repository}>
+      <TakoProvider
+        source={createApiSource(new Octokit())}
+        repository={repository}
+      >
         <style>{styles}</style>
         <div className="tako" style={{ display: 'flex', height: 300 }}>
           <Preview />

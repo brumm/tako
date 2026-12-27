@@ -64,6 +64,41 @@ export const rewriteMarkdownHtml = (
     }
   }
 
+  addAnchors(body)
+
+  return body.innerHTML
+}
+
+// What github.com renders itself. Links are already absolute
+export const rewriteRichText = (html: string, repository: RepositoryInfo) => {
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+
+  for (const element of body.querySelectorAll('a[href]')) {
+    const path = getLinkedPath(element.getAttribute('href')!, repository)
+    if (path) {
+      element.setAttribute('data-repo-path', path)
+    }
+  }
+
+  addAnchors(body)
+
+  return (body.querySelector('article') ?? body).innerHTML
+}
+
+const getLinkedPath = (href: string, { owner, repo, ref }: RepositoryInfo) => {
+  try {
+    const { origin, pathname } = new URL(href, 'https://github.com')
+    const url = origin + decodeURIComponent(pathname)
+    const [base] = ['blob', 'tree']
+      .map((route) => `https://github.com/${owner}/${repo}/${route}/${ref}/`)
+      .filter((base) => url.toLowerCase().startsWith(base.toLowerCase()))
+    return base && url.slice(base.length)
+  } catch {
+    return null
+  }
+}
+
+const addAnchors = (body: HTMLElement) => {
   const slugCounts = new Map<string, number>()
   for (const heading of body.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
     const slug = slugify(heading.textContent ?? '')
@@ -71,8 +106,6 @@ export const rewriteMarkdownHtml = (
     slugCounts.set(slug, count + 1)
     heading.setAttribute('data-anchor', count ? `${slug}-${count}` : slug)
   }
-
-  return body.innerHTML
 }
 
 // Leading slashes are relative to the repository root, not to github.com

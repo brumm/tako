@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { ReactNode } from 'react'
+import { createApiSource } from '../lib/api-source'
 import { describe, expect, it } from 'vitest'
 import { TakoProvider } from '../components/Tako'
 import { queryClient } from '../queryClient'
@@ -15,7 +16,10 @@ const repository = { owner: 'brumm', repo: 'tako', ref: 'main' }
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={queryClient}>
-    <TakoProvider client={new Octokit()} repository={repository}>
+    <TakoProvider
+      source={createApiSource(new Octokit())}
+      repository={repository}
+    >
       {children}
     </TakoProvider>
   </QueryClientProvider>
